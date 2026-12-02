@@ -64,7 +64,9 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.text.DateFormat;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.LinkedList;
 import java.util.Locale;
 import java.util.Map;
@@ -100,6 +102,7 @@ import javax.swing.JTextField;
 import javax.swing.ListCellRenderer;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
+import javax.swing.Timer;
 import javax.swing.ToolTipManager;
 import javax.swing.UIManager;
 import javax.swing.WindowConstants;
@@ -238,6 +241,12 @@ public class AppD extends App implements KeyEventDispatcher, AppDI {
 	protected CommandLineArguments cmdArgs;
 
 	private DefaultSettings defaultSettings;
+
+	private static final int SESSION_AUTOSAVE_INTERVAL_MS = 15_000;
+	private long sessionChangeCounter;
+	private long lastAutosavedChangeCounter = -1;
+	private Timer sessionAutosaveTimer;
+	private SessionRecoveryManagerD.SessionEndpoint sessionEndpoint;
 
 	// ==============================================================
 	// JAR fields
@@ -2750,6 +2759,15 @@ public class AppD extends App implements KeyEventDispatcher, AppDI {
 	@Override
 	public boolean clearConstruction() {
 		if (isSaved() || saveCurrentFile()) {
+			if (!isIniting()) {
+				if (hasSessionContent()) {
+					SessionRecoveryManagerD.getInstance()
+							.capturePreviousSession(getSessionEndpoint());
+				} else if (!hasOtherUnsavedWindows()) {
+					SessionRecoveryManagerD.getInstance().clearActiveSession();
+				}
+				lastAutosavedChangeCounter = sessionChangeCounter;
+			}
 
 			kernel.clearConstruction(true);
 
@@ -2757,6 +2775,9 @@ public class AppD extends App implements KeyEventDispatcher, AppDI {
 			resetMaxLayerUsed();
 			setCurrentFile(null);
 			setMoveMode();
+			if (isUsingFullGui()) {
+				updateMenubar();
+			}
 
 			return true;
 		}
@@ -2779,8 +2800,206 @@ public class AppD extends App implements KeyEventDispatcher, AppDI {
 		}
 
 		if (isSaved() || saveCurrentFile()) {
+			stopSessionAutosave();
+			if (hasSessionContent()) {
+				SessionRecoveryManagerD.getInstance()
+						.capturePreviousSession(getSessionEndpoint());
+			} else if (!hasOtherUnsavedWindows()) {
+				SessionRecoveryManagerD.getInstance().clearActiveSession();
+			}
 			exitFrame();
 		}
+	}
+
+	/**
+	 * @return true if this window has construction objects or custom tools
+	 */
+	public boolean hasSessionContent() {
+		return kernel != null
+				&& kernel.getConstruction() != null
+				&& (!kernel.getConstruction().isEmpty() || kernel.hasMacros());
+	}
+
+	/**
+	 * Starts periodic autosaving of unsaved changes into the active-session slot
+	 * for crash recovery.
+	 */
+	public void startSessionAutosave() {
+		if (sessionAutosaveTimer != null) {
+			return;
+		}
+		sessionAutosaveTimer = new Timer(SESSION_AUTOSAVE_INTERVAL_MS, e -> {
+			if (!isIniting()
+					&& hasSessionContent()
+					&& !isSaved()
+					&& sessionChangeCounter != lastAutosavedChangeCounter) {
+				if (SessionRecoveryManagerD.getInstance()
+						.saveActiveSession(getSessionEndpoint())) {
+					lastAutosavedChangeCounter = sessionChangeCounter;
+				}
+			}
+		});
+		sessionAutosaveTimer.setRepeats(true);
+		sessionAutosaveTimer.start();
+	}
+
+	/**
+	 * Stops the periodic session autosave timer if running.
+	 */
+	public void stopSessionAutosave() {
+		if (sessionAutosaveTimer != null) {
+			sessionAutosaveTimer.stop();
+			sessionAutosaveTimer = null;
+		}
+	}
+
+	/**
+	 * Restores the previous session into this window.
+	 *
+	 * @param confirmUnsaved whether to prompt to save unsaved changes in the current window first
+	 * @return true if the previous session was restored
+	 */
+	public boolean restorePreviousSession(boolean confirmUnsaved) {
+		if (confirmUnsaved && !isSaved() && !saveCurrentFile()) {
+			return false;
+		}
+		boolean restored = SessionRecoveryManagerD.getInstance()
+				.restorePreviousSession(getSessionEndpoint());
+		if (restored && isUsingFullGui()) {
+			updateMenubar();
+		}
+		return restored;
+	}
+
+	/**
+	 * Shows the startup recovery dialog if the previous session closed with
+	 * unsaved changes or exited unexpectedly and has not been prompted yet.
+	 */
+	public void promptRestorePreviousSessionOnStartup() {
+		SessionRecoveryManagerD manager = SessionRecoveryManagerD.getInstance();
+		if (!manager.shouldPromptOnStartup() || hasSessionContent()) {
+			return;
+		}
+		SessionRecoveryManagerD.SessionMetadata meta = manager.getPreviousSessionMetadata();
+		if (meta == null) {
+			return;
+		}
+
+		LocalizationD loc = getLocalization();
+		String title = loc.getMenuDefault("RestorePreviousSessionTitle", "Restore Previous Session");
+		String question = meta.isCrashed()
+				? loc.getMenuDefault(
+						"RestorePreviousSessionCrashQuestion",
+						"GeoGebra closed unexpectedly during your previous session."
+								+ " Do you want to restore it?")
+				: loc.getMenuDefault(
+						"RestorePreviousSessionQuestion",
+						"Your previous session closed with unsaved changes."
+								+ " Do you want to restore it?");
+
+		StringBuilder message = new StringBuilder(question);
+		if (meta.getDisplayName() != null) {
+			message.append("\n\n").append(loc.getPlainDefault(
+					"RestorePreviousSessionSourceFile",
+					"Original file: %0",
+					meta.getDisplayName()));
+		}
+		if (meta.getTimestamp() > 0) {
+			DateFormat df = DateFormat.getDateTimeInstance(
+					DateFormat.MEDIUM, DateFormat.SHORT, loc.getLocale());
+			message.append(meta.getDisplayName() != null ? "\n" : "\n\n")
+					.append(loc.getPlainDefault(
+							"RestorePreviousSessionLastSaved",
+							"Last updated: %0",
+							df.format(new Date(meta.getTimestamp()))));
+		}
+
+		Object[] options = {
+				loc.getMenuDefault("RestorePreviousSessionButton", "Restore"),
+				loc.getMenuDefault("RestorePreviousSessionDismiss", "Not Now")
+		};
+		Component parent = frame != null && frame.isShowing() ? frame : mainComp;
+		int choice = JOptionPane.showOptionDialog(
+				parent,
+				message.toString(),
+				title,
+				JOptionPane.DEFAULT_OPTION,
+				JOptionPane.QUESTION_MESSAGE,
+				null,
+				options,
+				options[0]);
+
+		manager.markStartupPromptHandled();
+		if (choice == 0) {
+			restorePreviousSession(false);
+		} else if (isUsingFullGui()) {
+			updateMenubar();
+		}
+	}
+
+	/**
+	 * Loads a recovery snapshot as an untitled, unsaved draft without binding
+	 * {@code currentFile} or adding the internal snapshot file to recent files.
+	 *
+	 * @param file recovery .ggb snapshot file
+	 * @return true if loading succeeded
+	 */
+	public boolean loadRecoveryDraftFile(File file) {
+		if (file == null || !file.isFile()) {
+			return false;
+		}
+		setWaitCursor();
+		setHideConstructionProtocolNavigation();
+		try (FileInputStream fis = new FileInputStream(file)) {
+			boolean success;
+			if (!initing) {
+				initing = true;
+				success = doLoadXML(fis, false);
+				initing = false;
+			} else {
+				success = doLoadXML(fis, false);
+			}
+
+			if (success) {
+				resetCurrentFile();
+				if (isUsingFullGui() && getGuiManager() != null) {
+					((GuiManagerD) getGuiManager()).updateGUIafterLoadFile(true, false);
+					updateTitle();
+					getGuiManager().updateMenuWindow();
+				}
+				setUnsaved();
+				if (isUsingFullGui()) {
+					updateMenubar();
+				}
+			}
+			return success;
+		} catch (Exception e) {
+			resetCurrentFile();
+			Log.debug(e);
+			showError(Errors.LoadFileFailed, file.getName());
+			return false;
+		} finally {
+			initing = false;
+			setDefaultCursor();
+		}
+	}
+
+	private SessionRecoveryManagerD.SessionEndpoint getSessionEndpoint() {
+		if (sessionEndpoint == null) {
+			sessionEndpoint = SessionRecoveryManagerD.createEndpoint(this);
+		}
+		return sessionEndpoint;
+	}
+
+	private boolean hasOtherUnsavedWindows() {
+		for (GeoGebraFrame other : GeoGebraFrame.getInstances()) {
+			AppD otherApp = other.getApplication();
+			if (otherApp != null && otherApp != this
+					&& otherApp.hasSessionContent() && !otherApp.isSaved()) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	protected void exitFrame() {
@@ -3028,6 +3247,10 @@ public class AppD extends App implements KeyEventDispatcher, AppDI {
 			setWaitCursor();
 			getXMLio().writeGeoGebraFile(file);
 			setSaved();
+			lastAutosavedChangeCounter = sessionChangeCounter;
+			if (!hasOtherUnsavedWindows()) {
+				SessionRecoveryManagerD.getInstance().clearActiveSession();
+			}
 			setDefaultCursor();
 			return true;
 		} catch (Exception e) {
@@ -3138,6 +3361,13 @@ public class AppD extends App implements KeyEventDispatcher, AppDI {
 		if (isUndoActive()) {
 			kernel.storeUndoInfo();
 		}
+		sessionChangeCounter++;
+	}
+
+	@Override
+	public void setUnsaved() {
+		super.setUnsaved();
+		sessionChangeCounter++;
 	}
 
 	@Override

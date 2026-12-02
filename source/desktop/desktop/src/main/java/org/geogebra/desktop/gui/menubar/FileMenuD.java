@@ -26,6 +26,7 @@ import javax.swing.AbstractAction;
 import javax.swing.JMenu;
 import javax.swing.JMenuItem;
 import javax.swing.KeyStroke;
+import javax.swing.event.MenuEvent;
 
 import org.geogebra.common.geogebra3D.euclidian3D.printer3D.FormatCollada;
 import org.geogebra.common.geogebra3D.euclidian3D.printer3D.FormatColladaHTML;
@@ -39,6 +40,7 @@ import org.geogebra.desktop.export.pstricks.PgfFrame;
 import org.geogebra.desktop.export.pstricks.PstricksFrame;
 import org.geogebra.desktop.gui.app.GeoGebraFrame;
 import org.geogebra.desktop.main.AppD;
+import org.geogebra.desktop.main.SessionRecoveryManagerD;
 import org.geogebra.desktop.util.GuiResourcesD;
 import org.geogebra.editor.share.util.Unicode;
 
@@ -54,6 +56,7 @@ class FileMenuD extends BaseMenu {
 	private AbstractAction saveAsAction;
 	private AbstractAction loadAction;
 	private AbstractAction loadURLAction;
+	private AbstractAction restorePreviousSessionAction;
 	private AbstractAction exportWorksheet;
 	private AbstractAction saveOnlineAction;
 	private AbstractAction exportGraphicAction;
@@ -133,6 +136,9 @@ class FileMenuD extends BaseMenu {
 				}
 			}
 		}
+
+		mi = add(restorePreviousSessionAction);
+		setMenuShortCutShiftAccelerator(mi, 'O');
 
 		addSeparator();
 		mi = add(saveAction);
@@ -305,6 +311,18 @@ class FileMenuD extends BaseMenu {
 					@Override
 					public void actionPerformed(ActionEvent e) {
 						app.getGuiManager().openURL();
+					}
+				};
+
+		restorePreviousSessionAction =
+				new AbstractAction(
+						loc.getMenuDefault("RestorePreviousSession", "Restore Previous Session"),
+						app.getMenuIcon(GuiResourcesD.DOCUMENT_OPEN)) {
+					private static final long serialVersionUID = 1L;
+
+					@Override
+					public void actionPerformed(ActionEvent e) {
+						app.restorePreviousSession(true);
 					}
 				};
 
@@ -516,7 +534,16 @@ class FileMenuD extends BaseMenu {
 	}
 
 	@Override
+	public void menuSelected(MenuEvent e) {
+		super.menuSelected(e);
+		update();
+	}
+
+	@Override
 	protected void update() {
-		// not needed
+		if (restorePreviousSessionAction != null) {
+			restorePreviousSessionAction.setEnabled(
+					SessionRecoveryManagerD.getInstance().hasPreviousSession());
+		}
 	}
 }

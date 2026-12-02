@@ -76,6 +76,7 @@ import org.geogebra.desktop.gui.dialog.DialogManagerD;
 import org.geogebra.desktop.gui.util.AnimatedGifEncoder;
 import org.geogebra.desktop.main.AppD;
 import org.geogebra.desktop.main.GeoGebraPreferencesD;
+import org.geogebra.desktop.main.SessionRecoveryManagerD;
 import org.geogebra.desktop.util.FrameCollector;
 import org.geogebra.desktop.util.HttpRequestD;
 import org.geogebra.desktop.util.LoggerD;
@@ -110,6 +111,7 @@ public class GeoGebraFrame extends JFrame
 	private static FileDropTargetListener dropTargetListener;
 
 	private static List<NewInstanceListener> instanceListener = new ArrayList<>();
+	private static boolean startupSessionChecked = false;
 
 	protected AppD app;
 
@@ -320,6 +322,9 @@ public class GeoGebraFrame extends JFrame
 		// load list of previously used files
 		GeoGebraPreferencesD.getPref().loadFileList();
 
+		// promote any uncleaned active session left over from a crash
+		SessionRecoveryManagerD.getInstance().promoteActiveSessionIfPresent();
+
 		// create first window and show it
 		createNewWindow(args, wnd);
 	}
@@ -477,10 +482,22 @@ public class GeoGebraFrame extends JFrame
 
 		checkCommandLineExport(app);
 
+		app.startSessionAutosave();
+
 		// open the sign-in and/or sidebar popup once the GUI has initialized
+		boolean startedWithoutFile = args == null || args.getNoOfFiles() == args.getNoOfTools();
 		if (args != null && args.getNoOfFiles() == args.getNoOfTools()) {
 			app.setAllowPopups(true);
 			app.showPopUps();
+		}
+
+		if (!startupSessionChecked) {
+			startupSessionChecked = true;
+			boolean isHeadlessOrExport = args != null
+					&& (args.containsArg("export") || args.containsArg("silent"));
+			if (startedWithoutFile && !isHeadlessOrExport) {
+				SwingUtilities.invokeLater(app::promptRestorePreviousSessionOnStartup);
+			}
 		}
 
 		for (NewInstanceListener l : instanceListener) {

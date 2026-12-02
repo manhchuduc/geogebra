@@ -132,6 +132,13 @@ public class GeoGebraPreferencesD {
 	}
 
 	/**
+	 * @return configured portable settings property file path, or null if using system preferences
+	 */
+	public static String getPropertyFileName() {
+		return PROPERTY_FILEPATH;
+	}
+
+	/**
 	 * @return preferences singleton
 	 */
 	public static synchronized GeoGebraPreferencesD getPref() {

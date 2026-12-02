@@ -198,6 +198,13 @@ public class GlobalKeyDispatcherD extends GlobalKeyDispatcher implements KeyEven
 	@Override
 	protected boolean handleCtrlKey(
 			KeyCodes key, boolean isShiftDown, boolean fromSpreadsheet, boolean fromEuclidianView) {
+		if (key == KeyCodes.O && isShiftDown && app instanceof AppD) {
+			if (SessionRecoveryManagerD.getInstance().hasPreviousSession()) {
+				((AppD) app).restorePreviousSession(true);
+				return true;
+			}
+			return false;
+		}
 		return handleCtrlKeys(key, isShiftDown, fromSpreadsheet, fromEuclidianView);
 	}
 
