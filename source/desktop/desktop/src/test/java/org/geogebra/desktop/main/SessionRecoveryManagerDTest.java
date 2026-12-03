@@ -72,7 +72,8 @@ class SessionRecoveryManagerDTest {
 
 		@Override
 		public boolean hasContent() {
-			return !app.getKernel().getConstruction().isEmpty() || app.getKernel().hasMacros();
+			return !app.getKernel().getConstruction().isEmpty()
+					|| (!app.isSaved() && app.getKernel().hasMacros());
 		}
 
 		@Override

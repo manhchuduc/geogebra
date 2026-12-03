@@ -30,6 +30,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.Properties;
 
+import org.geogebra.common.GeoGebraConstants;
 import org.geogebra.common.util.debug.Log;
 import org.geogebra.desktop.util.UtilD;
 
@@ -238,6 +239,15 @@ public class SessionRecoveryManagerD {
 			if (parent != null) {
 				return new File(parent, SESSION_DIR_NAME);
 			}
+		}
+		if (AppD.WINDOWS) {
+			String appData = System.getenv("APPDATA");
+			if (appData == null || appData.isEmpty()) {
+				appData = System.getProperty("user.home");
+			}
+			return new File(new File(appData, "GeoGebra "
+					+ GeoGebraConstants.SHORT_VERSION_STRING),
+					SESSION_DIR_NAME);
 		}
 		File prefsDir = new File(GeoGebraPreferencesD.PREFS_PATH);
 		File baseDir = prefsDir.getParentFile();

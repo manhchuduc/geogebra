@@ -242,7 +242,7 @@ public class AppD extends App implements KeyEventDispatcher, AppDI {
 
 	private DefaultSettings defaultSettings;
 
-	private static final int SESSION_AUTOSAVE_INTERVAL_MS = 15_000;
+	private static final int SESSION_AUTOSAVE_INTERVAL_MS = 3_000;
 	private long sessionChangeCounter;
 	private long lastAutosavedChangeCounter = -1;
 	private Timer sessionAutosaveTimer;
@@ -2812,12 +2812,17 @@ public class AppD extends App implements KeyEventDispatcher, AppDI {
 	}
 
 	/**
-	 * @return true if this window has construction objects or custom tools
+	 * @return true if this window has construction objects or unsaved custom tools
 	 */
 	public boolean hasSessionContent() {
+		return hasConstructionObjects()
+				|| (kernel != null && !isSaved() && kernel.hasMacros());
+	}
+
+	private boolean hasConstructionObjects() {
 		return kernel != null
 				&& kernel.getConstruction() != null
-				&& (!kernel.getConstruction().isEmpty() || kernel.hasMacros());
+				&& !kernel.getConstruction().isEmpty();
 	}
 
 	/**
@@ -2877,13 +2882,16 @@ public class AppD extends App implements KeyEventDispatcher, AppDI {
 	 */
 	public void promptRestorePreviousSessionOnStartup() {
 		SessionRecoveryManagerD manager = SessionRecoveryManagerD.getInstance();
-		if (!manager.shouldPromptOnStartup() || hasSessionContent()) {
+		if (!manager.shouldPromptOnStartup() || hasConstructionObjects()) {
 			return;
 		}
 		SessionRecoveryManagerD.SessionMetadata meta = manager.getPreviousSessionMetadata();
 		if (meta == null) {
 			return;
 		}
+
+		GeoGebra.hideSplash();
+		hideDockBarPopup();
 
 		LocalizationD loc = getLocalization();
 		String title = loc.getMenuDefault("RestorePreviousSessionTitle", "Restore Previous Session");
@@ -2918,7 +2926,11 @@ public class AppD extends App implements KeyEventDispatcher, AppDI {
 				loc.getMenuDefault("RestorePreviousSessionButton", "Restore"),
 				loc.getMenuDefault("RestorePreviousSessionDismiss", "Not Now")
 		};
-		Component parent = frame != null && frame.isShowing() ? frame : mainComp;
+		Component parent = null;
+		if (frame != null && frame.isShowing()) {
+			frame.toFront();
+			parent = frame;
+		}
 		int choice = JOptionPane.showOptionDialog(
 				parent,
 				message.toString(),
@@ -3361,7 +3373,11 @@ public class AppD extends App implements KeyEventDispatcher, AppDI {
 		if (isUndoActive()) {
 			kernel.storeUndoInfo();
 		}
-		sessionChangeCounter++;
+		if (!isIniting() && hasConstructionObjects()) {
+			setUnsaved();
+		} else {
+			sessionChangeCounter++;
+		}
 	}
 
 	@Override
