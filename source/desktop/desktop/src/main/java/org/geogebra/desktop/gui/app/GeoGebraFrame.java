@@ -486,18 +486,26 @@ public class GeoGebraFrame extends JFrame
 
 		// open the sign-in and/or sidebar popup once the GUI has initialized
 		boolean startedWithoutFile = args == null || args.getNoOfFiles() == args.getNoOfTools();
-		if (args != null && args.getNoOfFiles() == args.getNoOfTools()) {
+		boolean allowStartupPopups = args != null && args.getNoOfFiles() == args.getNoOfTools();
+		if (allowStartupPopups) {
 			app.setAllowPopups(true);
-			app.showPopUps();
 		}
 
+		boolean willPromptSessionRecovery = false;
 		if (!startupSessionChecked) {
 			startupSessionChecked = true;
 			boolean isHeadlessOrExport = args != null
 					&& (args.containsArg("export") || args.containsArg("silent"));
-			if (startedWithoutFile && !isHeadlessOrExport) {
+			if (startedWithoutFile
+					&& !isHeadlessOrExport
+					&& SessionRecoveryManagerD.getInstance().shouldPromptOnStartup()) {
+				willPromptSessionRecovery = true;
 				SwingUtilities.invokeLater(app::promptRestorePreviousSessionOnStartup);
 			}
+		}
+
+		if (allowStartupPopups && !willPromptSessionRecovery) {
+			app.showPopUps();
 		}
 
 		for (NewInstanceListener l : instanceListener) {

@@ -2883,10 +2883,12 @@ public class AppD extends App implements KeyEventDispatcher, AppDI {
 	public void promptRestorePreviousSessionOnStartup() {
 		SessionRecoveryManagerD manager = SessionRecoveryManagerD.getInstance();
 		if (!manager.shouldPromptOnStartup() || hasConstructionObjects()) {
+			showPopUps();
 			return;
 		}
 		SessionRecoveryManagerD.SessionMetadata meta = manager.getPreviousSessionMetadata();
 		if (meta == null) {
+			showPopUps();
 			return;
 		}
 
@@ -2942,10 +2944,14 @@ public class AppD extends App implements KeyEventDispatcher, AppDI {
 				options[0]);
 
 		manager.markStartupPromptHandled();
+		boolean restored = false;
 		if (choice == 0) {
-			restorePreviousSession(false);
+			restored = restorePreviousSession(false);
 		} else if (isUsingFullGui()) {
 			updateMenubar();
+		}
+		if (!restored) {
+			showPopUps();
 		}
 	}
 
