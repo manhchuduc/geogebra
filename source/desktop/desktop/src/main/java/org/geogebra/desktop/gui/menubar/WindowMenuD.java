@@ -27,6 +27,7 @@ import javax.swing.JRadioButtonMenuItem;
 import javax.swing.UIManager;
 
 import org.geogebra.desktop.gui.app.GeoGebraFrame;
+import org.geogebra.desktop.gui.theme.OlyGeoThemeD;
 import org.geogebra.desktop.main.AppD;
 import org.geogebra.desktop.util.GuiResourcesD;
 
@@ -134,7 +135,8 @@ class WindowMenuD extends BaseMenu {
 
 	@Override
 	void update() {
-		UIManager.put("MenuItem.acceleratorFont", app.getPlainFont());
+		UIManager.put("MenuItem.acceleratorFont",
+				OlyGeoThemeD.deriveUiFont(app.getPlainFont(), false));
 		initItems();
 		if (newWindowAction != null) {
 			app.getMenuIcon(GuiResourcesD.DOCUMENT_NEW);

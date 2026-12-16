@@ -25,8 +25,8 @@ import javax.swing.Box;
 import javax.swing.Icon;
 import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
-import javax.swing.border.Border;
 
+import org.geogebra.desktop.gui.theme.OlyGeoThemeD;
 import org.geogebra.desktop.gui.util.GeoGebraIconD;
 import org.geogebra.desktop.main.AppD;
 import org.geogebra.desktop.util.GuiResourcesD;
@@ -62,11 +62,10 @@ public class PerspectivePanel extends JPopupMenu {
 		this.layout = (LayoutD) app.getGuiManager().getLayout();
 		this.dockBar = dockBar;
 
+		setBackground(OlyGeoThemeD.SURFACE_WHITE);
 		initActions();
 		initItems();
-		Border b = this.getBorder();
-		Border empty = BorderFactory.createEmptyBorder(0, 0, 10, 0);
-		this.setBorder(BorderFactory.createCompoundBorder(b, empty));
+		setBorder(OlyGeoThemeD.createPopupBorder());
 	}
 
 	@Override
@@ -95,16 +94,17 @@ public class PerspectivePanel extends JPopupMenu {
 
 		this.removeAll();
 
-		JMenuItem title = new JMenuItem("<html><font color = black>"
-				+ app.getLocalization().getMenu("CreateYourOwn")
-				+ "</font></html>");
-		title.setIcon(GeoGebraIconD.createEmptyIcon(32, 32));
-		title.setFont(app.getBoldFont());
+		JMenuItem title = new JMenuItem(app.getLocalization().getMenu("CreateYourOwn"));
+		title.setIcon(GeoGebraIconD.createEmptyIcon(24, 24));
+		title.setFont(OlyGeoThemeD.deriveUiFont(app.getBoldFont(), false));
+		title.setForeground(OlyGeoThemeD.INK_PRIMARY);
+		title.setBackground(OlyGeoThemeD.SURFACE_WHITE);
+		title.setBorder(BorderFactory.createEmptyBorder(6, 10, 6, 14));
+		title.setIconTextGap(10);
 		title.setEnabled(false);
 
-		add(Box.createVerticalStrut(5));
 		add(title);
-		add(Box.createVerticalStrut(5));
+		addSeparator();
 
 		addPerspective(0, GuiResourcesD.MENU_VIEW_ALGEBRA);
 		addPerspective(3, GuiResourcesD.MENU_VIEW_CAS);
@@ -112,7 +112,7 @@ public class PerspectivePanel extends JPopupMenu {
 		addPerspective(4, GuiResourcesD.PERSPECTIVES_GEOMETRY3D);
 		addPerspective(2, GuiResourcesD.MENU_VIEW_SPREADSHEET);
 		addPerspective(5, GuiResourcesD.MENU_VIEW_PROBABILITY);
-		add(Box.createVerticalStrut(20));
+		add(Box.createVerticalStrut(4));
 	}
 
 	private void addPerspective(int i, ImageResourceD icon) {
@@ -123,6 +123,11 @@ public class PerspectivePanel extends JPopupMenu {
 		tmpItem.setText(
 				app.getLocalization().getMenu(layout.getDefaultPerspectives(i).getId()));
 		tmpItem.setActionCommand("d" + i);
+		tmpItem.setFont(OlyGeoThemeD.deriveUiFont(app.getPlainFont(), false));
+		tmpItem.setBackground(OlyGeoThemeD.SURFACE_WHITE);
+		tmpItem.setForeground(OlyGeoThemeD.INK_TEXT);
+		tmpItem.setBorder(BorderFactory.createEmptyBorder(7, 12, 7, 16));
+		tmpItem.setIconTextGap(10);
 
 		Icon ic;
 		if (icon != null) {

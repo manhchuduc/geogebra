@@ -16,14 +16,18 @@
 
 package org.geogebra.desktop.gui.util;
 
+import java.awt.Cursor;
 import java.awt.Dimension;
+import java.awt.Graphics;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.List;
 
+import javax.swing.BorderFactory;
 import javax.swing.JButton;
 
 import org.geogebra.common.kernel.geos.GeoElement;
+import org.geogebra.desktop.gui.theme.OlyGeoThemeD;
 import org.geogebra.desktop.main.ScaledIcon;
 
 /**
@@ -56,9 +60,14 @@ public class ToggleButtonD extends JButton {
 	}
 
 	private void initButton(int height) {
-
 		this.myHeight = height;
-		this.setRolloverEnabled(true);
+		setOpaque(false);
+		setContentAreaFilled(false);
+		setBorderPainted(false);
+		setFocusPainted(false);
+		setRolloverEnabled(true);
+		setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+		setBorder(BorderFactory.createEmptyBorder(5, 5, 5, 5));
 
 		this.addMouseListener(new MouseAdapter() {
 			@Override
@@ -69,10 +78,23 @@ public class ToggleButtonD extends JButton {
 	}
 
 	@Override
+	public Dimension getPreferredSize() {
+		Dimension pref = super.getPreferredSize();
+		int side = Math.max(30, myHeight + 12);
+		return new Dimension(Math.max(side, pref.width), Math.max(side, pref.height));
+	}
+
+	@Override
+	protected void paintComponent(Graphics g) {
+		OlyGeoThemeD.paintCardButtonBackground(g, this, isSelected(), false, 7);
+		super.paintComponent(g);
+	}
+
+	@Override
 	public void setText(String text) {
 		super.setText(text);
 		Dimension d = this.getPreferredSize();
-		d.height = myHeight;
+		d.height = Math.max(28, myHeight + 10);
 		this.setPreferredSize(d);
 	}
 

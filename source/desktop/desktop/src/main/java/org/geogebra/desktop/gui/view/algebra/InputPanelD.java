@@ -152,6 +152,7 @@ public class InputPanelD extends JPanel implements FocusListener, VirtualKeyboar
 		} else { // JTextField
 			setLayout(new BorderLayout(0, 0));
 			tfPanel = new JPanel(new BorderLayout(0, 0));
+			tfPanel.setOpaque(false);
 			tfPanel.add(textComponent, BorderLayout.CENTER);
 			add(tfPanel, BorderLayout.CENTER);
 		}

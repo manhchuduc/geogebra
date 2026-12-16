@@ -17,10 +17,8 @@
 package org.geogebra.desktop.gui.layout.panels;
 
 import java.awt.BorderLayout;
-import java.awt.Color;
 import java.awt.event.MouseEvent;
 
-import javax.swing.BorderFactory;
 import javax.swing.JComponent;
 import javax.swing.JPanel;
 
@@ -28,8 +26,10 @@ import org.geogebra.common.euclidian.EuclidianStyleBar;
 import org.geogebra.common.euclidian.EuclidianView;
 import org.geogebra.common.euclidian.GetViewId;
 import org.geogebra.common.main.settings.ConstructionProtocolSettings;
+import org.geogebra.desktop.euclidian.OlyGeoCanvasHudD;
 import org.geogebra.desktop.euclidianND.EuclidianViewInterfaceD;
 import org.geogebra.desktop.gui.layout.DockPanelD;
+import org.geogebra.desktop.gui.theme.OlyGeoThemeD;
 import org.geogebra.desktop.gui.view.consprotocol.ConstructionProtocolNavigationD;
 
 /**
@@ -45,6 +45,7 @@ public abstract class EuclidianDockPanelAbstract extends DockPanelD implements G
 
 	private boolean hasEuclidianFocus;
 	private JPanel panel;
+	private OlyGeoCanvasHudD canvasHud;
 	/**
 	 * Component of the construction protocol navigation bar, invisible if not
 	 * needed.
@@ -101,6 +102,7 @@ public abstract class EuclidianDockPanelAbstract extends DockPanelD implements G
 	@Override
 	protected JComponent createFocusPanel() {
 		JPanel panel1 = new JPanel();
+		panel1.setOpaque(false);
 		panel1.setLayout(new BorderLayout());
 
 		// add title label
@@ -121,11 +123,25 @@ public abstract class EuclidianDockPanelAbstract extends DockPanelD implements G
 	}
 
 	@Override
+	public void updateLabels() {
+		super.updateLabels();
+		if (canvasHud != null) {
+			canvasHud.updateLabels();
+		}
+	}
+
+	@Override
 	protected final JComponent loadComponent() {
 		if (panel == null) {
 			panel = new JPanel(new BorderLayout());
 
-			panel.add(((EuclidianViewInterfaceD) getEuclidianView()).getJPanel(), BorderLayout.CENTER);
+			JPanel evPanel = ((EuclidianViewInterfaceD) getEuclidianView()).getJPanel();
+			if (getEuclidianView().isEuclidianView3D()) {
+				panel.add(evPanel, BorderLayout.CENTER);
+			} else {
+				canvasHud = new OlyGeoCanvasHudD(app, getEuclidianView(), evPanel);
+				panel.add(canvasHud, BorderLayout.CENTER);
+			}
 
 			consProtNav = (ConstructionProtocolNavigationD)
 					app.getGuiManager().getConstructionProtocolNavigation(id);
@@ -137,7 +153,7 @@ public abstract class EuclidianDockPanelAbstract extends DockPanelD implements G
 			if (app.getShowCPNavNeedsUpdate(id)) {
 				app.setShowConstructionProtocolNavigation(app.showConsProtNavigation(id), id);
 			}
-			consProtNav.getImpl().setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, Color.lightGray));
+			consProtNav.getImpl().setBorder(OlyGeoThemeD.createSubtleLineBorder(1, 0, 0, 0));
 			consProtNav.getImpl().setVisible(app.showConsProtNavigation(id));
 
 			panel.add(consProtNav.getImpl(), BorderLayout.SOUTH); // may be

@@ -19,6 +19,7 @@ package org.geogebra.desktop.gui.toolbar;
 import java.util.ArrayList;
 import java.util.Vector;
 
+import javax.swing.BorderFactory;
 import javax.swing.JToolBar;
 
 import org.geogebra.common.euclidian.EuclidianConstants;
@@ -26,6 +27,7 @@ import org.geogebra.common.gui.layout.DockPanel;
 import org.geogebra.common.gui.toolbar.ToolBar;
 import org.geogebra.common.gui.toolbar.ToolbarItem;
 import org.geogebra.common.util.debug.Log;
+import org.geogebra.desktop.gui.theme.OlyGeoThemeD;
 import org.geogebra.desktop.main.AppD;
 
 /**
@@ -78,9 +80,8 @@ public class ToolbarD extends JToolBar {
 		this.dockPanel = dockPanel;
 
 		setFloatable(false);
-		setBackground(getBackground());
-
-		// setLayout(new GridLayout(0, 2));
+		setBackground(OlyGeoThemeD.SURFACE_PAPER);
+		setBorder(BorderFactory.createEmptyBorder());
 	}
 
 	/**

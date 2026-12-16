@@ -26,6 +26,7 @@ import javax.swing.JScrollPane;
 
 import org.geogebra.common.main.App;
 import org.geogebra.desktop.gui.GuiManagerD;
+import org.geogebra.desktop.gui.theme.OlyGeoSmoothScrollD;
 import org.geogebra.desktop.gui.view.algebra.AlgebraViewD;
 import org.geogebra.desktop.main.AppD;
 import org.geogebra.desktop.util.GuiResourcesD;
@@ -63,6 +64,7 @@ public class AlgebraDockPanel extends NavigableDockPanel {
 		JScrollPane scrollPane = new JScrollPane((Component) app.getGuiManager().getAlgebraView());
 		scrollPane.setBorder(BorderFactory.createEmptyBorder());
 		scrollPane.setBackground(Color.white);
+		OlyGeoSmoothScrollD.install(scrollPane);
 
 		return scrollPane;
 	}

@@ -3594,11 +3594,20 @@ public abstract class EuclidianView
 		drawGeometricObjects(g2);
 		drawActionObjects(g2);
 
+		drawPreviewDrawable(g2);
+		drawMasks(g2);
+		drawMeasurementTools(g2);
+	}
+
+	/**
+	 * Draws active construction preview (overridable by desktop view for styled previews).
+	 *
+	 * @param g2 graphics
+	 */
+	protected void drawPreviewDrawable(GGraphics2D g2) {
 		if (previewDrawable != null) {
 			previewDrawable.drawPreview(g2);
 		}
-		drawMasks(g2);
-		drawMeasurementTools(g2);
 	}
 
 	/**
@@ -5403,11 +5412,30 @@ public abstract class EuclidianView
 	@Override
 	public final void setAnimatedRealWorldCoordSystem(
 			double xmin, double xmax, double ymin, double ymax, int steps, boolean storeUndo) {
+		if (animateRealWorldCoordSystem(xmin, xmax, ymin, ymax, steps, storeUndo)) {
+			return;
+		}
 		if (zoomerRW == null) {
 			zoomerRW = newZoomer();
 		}
 		zoomerRW.initRW(xmin, xmax, ymin, ymax, steps, storeUndo);
 		zoomerRW.startAnimation();
+	}
+
+	/**
+	 * Optional platform override for animating to target real-world bounds.
+	 *
+	 * @param xmin minimum x world coord
+	 * @param xmax maximum x world coord
+	 * @param ymin minimum y world coord
+	 * @param ymax maximum y world coord
+	 * @param steps requested step count
+	 * @param storeUndo whether to record undo after transition
+	 * @return {@code true} if handled by the subclass
+	 */
+	protected boolean animateRealWorldCoordSystem(
+			double xmin, double xmax, double ymin, double ymax, int steps, boolean storeUndo) {
+		return false;
 	}
 
 	// for use in AlgebraController

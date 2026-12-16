@@ -28,6 +28,7 @@ import org.geogebra.common.awt.GFont;
 import org.geogebra.common.jre.main.LocalizationJre;
 import org.geogebra.common.main.FontManager;
 import org.geogebra.desktop.awt.GFontD;
+import org.geogebra.desktop.gui.theme.OlyGeoThemeD;
 import org.geogebra.editor.share.util.Unicode;
 
 /**
@@ -347,51 +348,54 @@ public class FontManagerD extends FontManager {
 	}
 
 	private static void setLAFFont(final Font font) {
-		UIManager.put("ColorChooser.font", font);
-		UIManager.put("FileChooser.font", font);
+		final Font uiFont = OlyGeoThemeD.deriveUiFont(font, false);
+		final Font menuFont = OlyGeoThemeD.deriveUiFont(font, true);
+
+		UIManager.put("ColorChooser.font", uiFont);
+		UIManager.put("FileChooser.font", uiFont);
 
 		// Panel, Pane, Bars
-		UIManager.put("Panel.font", font);
-		UIManager.put("TextPane.font", font);
-		UIManager.put("OptionPane.font", font);
-		UIManager.put("OptionPane.messageFont", font);
-		UIManager.put("OptionPane.buttonFont", font);
-		UIManager.put("EditorPane.font", font);
-		UIManager.put("ScrollPane.font", font);
-		UIManager.put("TabbedPane.font", font);
-		UIManager.put("ToolBar.font", font);
-		UIManager.put("ProgressBar.font", font);
-		UIManager.put("Viewport.font", font);
-		UIManager.put("TitledBorder.font", font);
+		UIManager.put("Panel.font", uiFont);
+		UIManager.put("TextPane.font", uiFont);
+		UIManager.put("OptionPane.font", uiFont);
+		UIManager.put("OptionPane.messageFont", uiFont);
+		UIManager.put("OptionPane.buttonFont", uiFont);
+		UIManager.put("EditorPane.font", uiFont);
+		UIManager.put("ScrollPane.font", uiFont);
+		UIManager.put("TabbedPane.font", uiFont);
+		UIManager.put("ToolBar.font", uiFont);
+		UIManager.put("ProgressBar.font", uiFont);
+		UIManager.put("Viewport.font", uiFont);
+		UIManager.put("TitledBorder.font", uiFont);
 
 		// Buttons
-		UIManager.put("Button.font", font);
-		UIManager.put("RadioButton.font", font);
-		UIManager.put("ToggleButton.font", font);
-		UIManager.put("ComboBox.font", font);
-		UIManager.put("CheckBox.font", font);
+		UIManager.put("Button.font", uiFont);
+		UIManager.put("RadioButton.font", uiFont);
+		UIManager.put("ToggleButton.font", uiFont);
+		UIManager.put("ComboBox.font", uiFont);
+		UIManager.put("CheckBox.font", uiFont);
 
 		// Menus
-		UIManager.put("Menu.font", font);
-		UIManager.put("Menu.acceleratorFont", font);
-		UIManager.put("PopupMenu.font", font);
-		UIManager.put("MenuBar.font", font);
-		UIManager.put("MenuItem.font", font);
-		UIManager.put("MenuItem.acceleratorFont", font);
-		UIManager.put("CheckBoxMenuItem.font", font);
-		UIManager.put("RadioButtonMenuItem.font", font);
+		UIManager.put("Menu.font", menuFont);
+		UIManager.put("Menu.acceleratorFont", menuFont);
+		UIManager.put("PopupMenu.font", uiFont);
+		UIManager.put("MenuBar.font", menuFont);
+		UIManager.put("MenuItem.font", uiFont);
+		UIManager.put("MenuItem.acceleratorFont", uiFont);
+		UIManager.put("CheckBoxMenuItem.font", uiFont);
+		UIManager.put("RadioButtonMenuItem.font", uiFont);
 
 		// Fields, Labels
-		UIManager.put("Label.font", font);
-		UIManager.put("Table.font", font);
-		UIManager.put("TableHeader.font", font);
-		UIManager.put("Tree.font", font);
-		UIManager.put("Tree.rowHeight", font.getSize() + 5);
-		UIManager.put("List.font", font);
-		UIManager.put("TextField.font", font);
-		UIManager.put("PasswordField.font", font);
-		UIManager.put("TextArea.font", font);
-		UIManager.put("ToolTip.font", font);
+		UIManager.put("Label.font", uiFont);
+		UIManager.put("Table.font", uiFont);
+		UIManager.put("TableHeader.font", uiFont);
+		UIManager.put("Tree.font", uiFont);
+		UIManager.put("Tree.rowHeight", uiFont.getSize() + 8);
+		UIManager.put("List.font", uiFont);
+		UIManager.put("TextField.font", uiFont);
+		UIManager.put("PasswordField.font", uiFont);
+		UIManager.put("TextArea.font", uiFont);
+		UIManager.put("ToolTip.font", uiFont);
 	}
 
 	/**

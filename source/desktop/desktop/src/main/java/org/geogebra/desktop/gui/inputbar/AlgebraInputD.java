@@ -18,8 +18,10 @@ package org.geogebra.desktop.gui.inputbar;
 
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Cursor;
+import java.awt.Dimension;
+import java.awt.Graphics;
 import java.awt.Point;
-import java.awt.SystemColor;
 import java.awt.dnd.DropTarget;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
@@ -51,6 +53,8 @@ import org.geogebra.common.util.AsyncOperation;
 import org.geogebra.common.util.debug.Log;
 import org.geogebra.desktop.gui.GuiManagerD;
 import org.geogebra.desktop.gui.inputfield.AutoCompleteTextFieldD;
+import org.geogebra.desktop.gui.theme.OlyGeoIconsD;
+import org.geogebra.desktop.gui.theme.OlyGeoThemeD;
 import org.geogebra.desktop.gui.view.algebra.AlgebraInputDropTargetListener;
 import org.geogebra.desktop.gui.view.algebra.InputPanelD;
 import org.geogebra.desktop.main.AppD;
@@ -129,8 +133,11 @@ public class AlgebraInputD extends JPanel
 	@SuppressWarnings("serial")
 	public void initGUI() {
 		removeAll();
+		setBackground(OlyGeoThemeD.SURFACE_RAIL);
 		inputLabel = new JLabel();
+		inputLabel.setForeground(OlyGeoThemeD.INK_MUTED);
 		inputPanel = new InputPanelD(null, app, 30, true);
+		inputPanel.setOpaque(false);
 
 		addPreviewListener();
 
@@ -149,10 +156,14 @@ public class AlgebraInputD extends JPanel
 				new DropTarget(this, new AlgebraInputDropTargetListener(app, inputField)));
 		inputField.setColoringLabels(true);
 
-		updateFonts();
-
 		// create toggle button to hide/show the input help panel
 		btnHelpToggle = new JToggleButton() {
+			@Override
+			protected void paintComponent(Graphics g) {
+				OlyGeoThemeD.paintCardButtonBackground(g, this, isSelected(), false, 7, 1, 1);
+				super.paintComponent(g);
+			}
+
 			@Override
 			public Point getToolTipLocation(MouseEvent e) {
 				// make sure tooltip doesn't cover button (when window
@@ -161,33 +172,43 @@ public class AlgebraInputD extends JPanel
 			}
 		};
 
+		updateFonts();
 		updateIcons(false);
 
 		btnHelpToggle.addActionListener(this);
 		btnHelpToggle.setFocusable(false);
+		btnHelpToggle.setOpaque(false);
 		btnHelpToggle.setContentAreaFilled(false);
 		btnHelpToggle.setBorderPainted(false);
+		btnHelpToggle.setFocusPainted(false);
+		btnHelpToggle.setRolloverEnabled(true);
+		btnHelpToggle.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+		btnHelpToggle.setPreferredSize(new Dimension(28, 28));
 
 		// create sub-panels
 		JPanel labelPanel = new JPanel(new BorderLayout());
+		labelPanel.setOpaque(false);
 
 		labelPanel.add(inputLabel, loc.borderEast());
 
 		JPanel eastPanel = new JPanel(new BorderLayout());
+		eastPanel.setOpaque(false);
 		if (app.showInputHelpToggle()) {
 			eastPanel.add(btnHelpToggle, loc.borderWest());
 		}
 
-		labelPanel.setBorder(BorderFactory.createEmptyBorder(0, 10, 0, 2));
-		eastPanel.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 10));
-		inputPanel.setBorder(BorderFactory.createEmptyBorder(2, 0, 2, 0));
+		labelPanel.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 8));
+		eastPanel.setBorder(BorderFactory.createEmptyBorder(0, 8, 0, 0));
+		inputPanel.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 0));
 
 		setLayout(new BorderLayout(0, 0));
 		add(labelPanel, loc.borderWest());
 		add(inputPanel, BorderLayout.CENTER);
 		add(eastPanel, loc.borderEast());
 
-		setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, SystemColor.controlShadow));
+		setBorder(BorderFactory.createCompoundBorder(
+				OlyGeoThemeD.createSubtleLineBorder(1, 0, 0, 0),
+				BorderFactory.createEmptyBorder(6, 12, 6, 12)));
 		setLabels();
 	}
 
@@ -196,8 +217,15 @@ public class AlgebraInputD extends JPanel
 			return;
 		}
 
-		btnHelpToggle.setIcon(
-				app.getScaledIconCommon(warning ? GuiResourcesD.DIALOG_ERROR : GuiResourcesD.MENU_HELP));
+		if (warning) {
+			btnHelpToggle.setIcon(app.getScaledIconCommon(GuiResourcesD.DIALOG_ERROR));
+		} else {
+			btnHelpToggle.setIcon(OlyGeoIconsD.createUiIcon(
+					OlyGeoIconsD.UiIcon.HELP,
+					16,
+					app.getImageManager().getPixelRatio(),
+					OlyGeoThemeD.INK_PRIMARY));
+		}
 	}
 
 	@Override
@@ -255,9 +283,9 @@ public class AlgebraInputD extends JPanel
 	 * Update fonts
 	 */
 	public void updateFonts() {
-		inputField.setFont(app.getBoldFont());
-		inputLabel.setFont(app.getPlainFont());
-		inputField.setPopupsFont(app.getPlainFont());
+		inputField.setFont(OlyGeoThemeD.deriveUiFont(app.getBoldFont(), false));
+		inputLabel.setFont(OlyGeoThemeD.deriveUiFont(app.getBoldFont(), false));
+		inputField.setPopupsFont(OlyGeoThemeD.deriveUiFont(app.getPlainFont(), false));
 
 		// update the help panel
 		if (((GuiManagerD) app.getGuiManager()).hasInputHelpPanel()) {

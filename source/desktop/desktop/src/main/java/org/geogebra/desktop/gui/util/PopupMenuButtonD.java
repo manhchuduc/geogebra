@@ -17,7 +17,9 @@
 package org.geogebra.desktop.gui.util;
 
 import java.awt.Color;
+import java.awt.Cursor;
 import java.awt.Dimension;
+import java.awt.Graphics;
 import java.awt.Point;
 import java.awt.event.ActionEvent;
 import java.awt.event.MouseAdapter;
@@ -37,8 +39,9 @@ import javax.swing.event.ChangeListener;
 import org.geogebra.common.awt.GColor;
 import org.geogebra.common.gui.util.SelectionTable;
 import org.geogebra.common.kernel.geos.GeoElement;
+import org.geogebra.desktop.gui.theme.OlyGeoIconsD;
+import org.geogebra.desktop.gui.theme.OlyGeoThemeD;
 import org.geogebra.desktop.main.AppD;
-import org.geogebra.desktop.util.GuiResourcesD;
 
 /**
  * JButton with popup component. A mouse click on the left side of the button
@@ -165,13 +168,19 @@ public class PopupMenuButtonD extends JButton implements ChangeListener {
 		this.thisButton = this;
 
 		this.setFocusable(false);
+		setOpaque(false);
+		setContentAreaFilled(false);
+		setBorderPainted(false);
+		setFocusPainted(false);
+		setRolloverEnabled(true);
+		setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+		setBorder(BorderFactory.createEmptyBorder(4, 7, 4, 7));
 
 		// create the popup
 		myPopup = new JPopupMenu();
 		myPopup.setFocusable(false);
-		myPopup.setBackground(Color.WHITE);
-		myPopup.setBorder(BorderFactory.createCompoundBorder(
-				BorderFactory.createLineBorder(Color.GRAY), BorderFactory.createEmptyBorder(3, 3, 3, 3)));
+		myPopup.setBackground(OlyGeoThemeD.SURFACE_WHITE);
+		myPopup.setBorder(OlyGeoThemeD.createPopupBorder());
 
 		// add a mouse listener to our button that triggers the popup
 		addMouseListener(new MouseAdapter() {
@@ -520,8 +529,22 @@ public class PopupMenuButtonD extends JButton implements ChangeListener {
 		return icon;
 	}
 
+	@Override
+	public Dimension getPreferredSize() {
+		Dimension pref = super.getPreferredSize();
+		int iconH = iconSize != null ? iconSize.height : app.getScaledIconSize();
+		return new Dimension(
+				Math.max(32, pref.width), Math.max(30, Math.max(iconH + 12, pref.height)));
+	}
+
+	@Override
+	protected void paintComponent(Graphics g) {
+		OlyGeoThemeD.paintCardButtonBackground(g, this, false, isPopupShowing(), 7);
+		super.paintComponent(g);
+	}
+
 	/**
-	 * Append a downward triangle image to the right hand side of an input icon.
+	 * Append a downward chevron vector icon to the right hand side of an input icon.
 	 */
 	@Override
 	public void setIcon(Icon icon0) {
@@ -538,14 +561,19 @@ public class PopupMenuButtonD extends JButton implements ChangeListener {
 			}
 		}
 
-		// add a down_triangle image to the left of the icon
+		// add a clean downward chevron to the right of the icon
 		if (icon instanceof JoinedScaledIcon joinedScaledIcon) {
 			icon = joinedScaledIcon.getLeftIcon();
 		}
+		org.geogebra.desktop.main.ScaledIcon chevron = OlyGeoIconsD.createUiIcon(
+				OlyGeoIconsD.UiIcon.CHEVRON_DOWN,
+				14,
+				app.getImageManager().getPixelRatio(),
+				OlyGeoThemeD.INK_MUTED);
 		if (icon != null) {
-			super.setIcon(GeoGebraIconD.joinIcons(icon, app.getScaledIcon(GuiResourcesD.TRIANGLE_DOWN)));
+			super.setIcon(GeoGebraIconD.joinIcons(icon, chevron));
 		} else {
-			super.setIcon(app.getScaledIcon(GuiResourcesD.TRIANGLE_DOWN));
+			super.setIcon(chevron);
 		}
 	}
 

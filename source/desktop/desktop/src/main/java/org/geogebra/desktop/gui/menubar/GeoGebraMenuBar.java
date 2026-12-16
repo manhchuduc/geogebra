@@ -18,7 +18,6 @@ package org.geogebra.desktop.gui.menubar;
 
 import java.awt.BorderLayout;
 import java.awt.Font;
-import java.awt.SystemColor;
 import java.awt.Toolkit;
 import java.awt.datatransfer.StringSelection;
 import java.awt.event.ActionEvent;
@@ -41,6 +40,8 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.MenuElement;
+import javax.swing.UIManager;
+import javax.swing.border.Border;
 
 import org.geogebra.common.GeoGebraConstants;
 import org.geogebra.common.main.App;
@@ -50,6 +51,7 @@ import org.geogebra.desktop.export.PrintPreviewD;
 import org.geogebra.desktop.gui.GuiManagerD;
 import org.geogebra.desktop.gui.layout.DockManagerD;
 import org.geogebra.desktop.gui.layout.LayoutD;
+import org.geogebra.desktop.gui.theme.OlyGeoThemeD;
 import org.geogebra.desktop.main.AppD;
 import org.geogebra.desktop.main.GeoGebraPreferencesD;
 import org.geogebra.desktop.main.LocalizationD;
@@ -81,18 +83,11 @@ public class GeoGebraMenuBar extends JMenuBar {
 	 */
 	public GeoGebraMenuBar(AppD app, LayoutD layout) {
 		this.layout = layout;
-
-		/*
-		 * A nasty workaround to prevent any borders from being drawn. All other
-		 * elements will have a border at the top to prevent visual conflicts
-		 * while moving the toolbar / algebra input to the top / bottom. The
-		 * JMenuBar *always* draws a border at the bottom however, even if the
-		 * border set via setBorder() is empty. By drawing an one pixel border
-		 * with the color of the background we can prevent this.
-		 */
+		setOpaque(true);
+		setBackground(OlyGeoThemeD.SURFACE_RAIL);
 		setBorder(BorderFactory.createCompoundBorder(
-				BorderFactory.createMatteBorder(0, 0, 1, 0, SystemColor.control),
-				BorderFactory.createEmptyBorder(1, 1, 0, 1)));
+				OlyGeoThemeD.createSubtleLineBorder(0, 0, 1, 0),
+				BorderFactory.createEmptyBorder(2, 8, 2, 8)));
 
 		this.app = app;
 	}
@@ -140,8 +135,25 @@ public class GeoGebraMenuBar extends JMenuBar {
 		helpMenu = new HelpMenuD(app);
 		add(helpMenu);
 
+		styleTopLevelMenus();
+
 		// support for right-to-left languages
 		app.setComponentOrientation(this);
+	}
+
+	private void styleTopLevelMenus() {
+		Font menuFont = OlyGeoThemeD.deriveUiFont(app.getPlainFont(), true);
+		setFont(menuFont);
+		Border padding = BorderFactory.createEmptyBorder(3, 9, 3, 9);
+		for (int i = 0; i < getMenuCount(); i++) {
+			JMenu menu = getMenu(i);
+			if (menu != null) {
+				menu.setFont(menuFont);
+				menu.setForeground(OlyGeoThemeD.INK_PRIMARY);
+				menu.setBackground(OlyGeoThemeD.SURFACE_RAIL);
+				menu.setBorder(padding);
+			}
+		}
 	}
 
 	/**
@@ -201,19 +213,12 @@ public class GeoGebraMenuBar extends JMenuBar {
 		for (int i = 0; i < this.getMenuCount(); i++) {
 			JMenu m;
 			if ((m = getMenu(i)) != null) {
-
-				// old method
-				// problem with keyboard shortcuts
-				// setMenuFontRecursive(m, app.getPlainFont());
-
 				// force rebuild next time menu is opened
 				// see BaseMenu.menuSelected()
 				m.removeAll();
-
-				// update title (always visible)
-				m.setFont(app.getPlainFont());
 			}
 		}
+		styleTopLevelMenus();
 	}
 
 	/**
@@ -221,25 +226,32 @@ public class GeoGebraMenuBar extends JMenuBar {
 	 * @param font font
 	 */
 	public static void setMenuFontRecursive(JMenuItem m, Font font) {
+		Font uiFont = OlyGeoThemeD.deriveUiFont(font, false);
+		Font topMenuFont = OlyGeoThemeD.deriveUiFont(font, true);
+		UIManager.put("MenuItem.acceleratorFont", uiFont);
 		if (m instanceof JMenu) {
 			JPopupMenu pm = ((JMenu) m).getPopupMenu();
+			pm.setBackground(OlyGeoThemeD.SURFACE_WHITE);
+			pm.setBorder(OlyGeoThemeD.createPopupBorder());
 
 			MenuElement[] components = pm.getSubElements();
 
 			for (MenuElement com : components) {
 				if (!(com instanceof LanguageRadioButtonMenuItem) && com instanceof JComponent) {
-					((JComponent) com).setFont(font);
+					((JComponent) com).setFont(uiFont);
 				}
 				if (com instanceof JMenuItem) {
-					setMenuFontRecursive((JMenuItem) com, font);
+					setMenuFontRecursive((JMenuItem) com, uiFont);
 				}
 			}
 		}
 
 		if (m instanceof LanguageRadioButtonMenuItem) {
-			m.setFont(m.getFont().deriveFont(font.getSize2D()));
+			m.setFont(m.getFont().deriveFont(uiFont.getSize2D()));
+		} else if (m instanceof JMenu && ((JMenu) m).isTopLevelMenu()) {
+			m.setFont(topMenuFont);
 		} else {
-			m.setFont(font);
+			m.setFont(uiFont);
 		}
 	}
 

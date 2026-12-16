@@ -56,6 +56,8 @@ import org.geogebra.common.main.settings.EuclidianSettings;
 import org.geogebra.common.plugin.EuclidianStyleConstants;
 import org.geogebra.desktop.awt.GColorD;
 import org.geogebra.desktop.gui.color.ColorPopupMenuButton;
+import org.geogebra.desktop.gui.theme.OlyGeoIconsD;
+import org.geogebra.desktop.gui.theme.OlyGeoThemeD;
 import org.geogebra.desktop.gui.util.GeoGebraIconD;
 import org.geogebra.desktop.gui.util.PopupMenuButtonD;
 import org.geogebra.desktop.gui.util.ToggleButtonD;
@@ -195,6 +197,8 @@ public class EuclidianStyleBarD extends JToolBar implements ActionListener, Eucl
 
 		// toolbar display settings
 		setFloatable(false);
+		setBackground(OlyGeoThemeD.SURFACE_RAIL);
+		setBorder(javax.swing.BorderFactory.createEmptyBorder(2, 0, 2, 0));
 		updatePreferredSize();
 		// init button-specific fields
 		// TODO: put these in button classes
@@ -221,9 +225,13 @@ public class EuclidianStyleBarD extends JToolBar implements ActionListener, Eucl
 		iconHeight = app.getScaledIconSize();
 		iconDimension = new Dimension(Math.max(16, iconHeight), iconHeight);
 		Dimension d = getPreferredSize();
-		d.width = getIconWidth() + 8;
-		d.height = iconHeight + 8;
+		d.width = getIconWidth() + 12;
+		d.height = Math.max(32, iconHeight + 14);
 		setPreferredSize(d);
+	}
+
+	private int styleBarVectorSize() {
+		return Math.max(16, Math.min(20, app.getScaledIconSize()));
 	}
 
 	@Override
@@ -518,9 +526,9 @@ public class EuclidianStyleBarD extends JToolBar implements ActionListener, Eucl
 	// =====================================================
 
 	protected void createButtons() {
-
-		ScaledIcon axesIcon = app.getScaledIcon(GuiResourcesD.STYLINGBAR_GRAPHICS_SHOW_AXES);
-		iconHeight = axesIcon.getIconHeight();
+		int vecSize = styleBarVectorSize();
+		double ratio = app.getImageManager().getPixelRatio();
+		iconHeight = app.getScaledIconSize();
 		updatePreferredSize();
 		// ========================================
 		// mode button
@@ -548,25 +556,30 @@ public class EuclidianStyleBarD extends JToolBar implements ActionListener, Eucl
 		}
 		// ========================================
 		// show axes button
-		btnShowAxes = new ToggleButtonDforEV(axesIcon, iconHeight);
-		// btnShowAxes.setPreferredSize(new Dimension(16,16));
+		btnShowAxes = new ToggleButtonDforEV(
+				OlyGeoIconsD.createUiIcon(
+						OlyGeoIconsD.UiIcon.AXES, vecSize, ratio, OlyGeoThemeD.INK_PRIMARY),
+				iconHeight);
+		btnShowAxes.setSelectedIcon(OlyGeoIconsD.createUiIcon(
+				OlyGeoIconsD.UiIcon.AXES, vecSize, ratio, OlyGeoThemeD.ACCENT));
 		btnShowAxes.addActionListener(this);
 
 		// ========================================
 		// show grid button
 		btnShowGrid = new ToggleButtonDforEV(
-				app.getScaledIcon(GuiResourcesD.STYLINGBAR_GRAPHICS_SHOW_GRID), iconHeight);
-		// btnShowGrid.setPreferredSize(new Dimension(16,16));
+				OlyGeoIconsD.createUiIcon(
+						OlyGeoIconsD.UiIcon.GRID, vecSize, ratio, OlyGeoThemeD.INK_PRIMARY),
+				iconHeight);
+		btnShowGrid.setSelectedIcon(OlyGeoIconsD.createUiIcon(
+				OlyGeoIconsD.UiIcon.GRID, vecSize, ratio, OlyGeoThemeD.ACCENT));
 		btnShowGrid.addActionListener(this);
 
 		// ========================================
 		// standard view button
 		btnStandardView = new ToggleButtonDforEV(
-				app.getScaledIcon(GuiResourcesD.STYLINGBAR_GRAPHICS_STANDARDVIEW), iconHeight);
-		// btnShowGrid.setPreferredSize(new Dimension(16,16));
-		btnStandardView.setFocusPainted(false);
-		btnStandardView.setBorderPainted(false);
-		btnStandardView.setContentAreaFilled(false);
+				OlyGeoIconsD.createUiIcon(
+						OlyGeoIconsD.UiIcon.HOME, vecSize, ratio, OlyGeoThemeD.INK_PRIMARY),
+				iconHeight);
 		btnStandardView.addActionListener(this);
 
 		// ========================================
@@ -820,9 +833,10 @@ public class EuclidianStyleBarD extends JToolBar implements ActionListener, Eucl
 					 */
 				};
 
-		ic = app.getScaledIconCommon(GuiResourcesD.MODE_SHOWHIDELABEL);
-		btnLabelStyle.setIconSize(new Dimension(ic.getIconWidth(), iconHeight));
-		btnLabelStyle.setIcon(ic);
+		Icon labelIcon = OlyGeoIconsD.createModeIcon(
+				EuclidianConstants.MODE_SHOW_HIDE_LABEL, vecSize, ratio, OlyGeoThemeD.INK_PRIMARY);
+		btnLabelStyle.setIconSize(new Dimension(labelIcon.getIconWidth(), iconHeight));
+		btnLabelStyle.setIcon(labelIcon);
 		btnLabelStyle.setStandardButton(true);
 		btnLabelStyle.addActionListener(this);
 		btnLabelStyle.setKeepVisible(false);
@@ -857,7 +871,8 @@ public class EuclidianStyleBarD extends JToolBar implements ActionListener, Eucl
 					}
 				};
 
-		Icon ptCaptureIcon = app.getScaledIcon(GuiResourcesD.STYLINGBAR_GRAPHICS_POINT_CAPTURING);
+		Icon ptCaptureIcon = OlyGeoIconsD.createUiIcon(
+				OlyGeoIconsD.UiIcon.MAGNET, vecSize, ratio, OlyGeoThemeD.INK_PRIMARY);
 		btnPointCapture.setIconSize(new Dimension(ptCaptureIcon.getIconWidth(), iconHeight));
 		btnPointCapture.setIcon(ptCaptureIcon);
 		btnPointCapture.setStandardButton(true); // popup on the whole button
@@ -895,8 +910,12 @@ public class EuclidianStyleBarD extends JToolBar implements ActionListener, Eucl
 
 		// ========================================
 		// fixed object button
+		ScaledIcon unfixedIcon = OlyGeoIconsD.createUiIcon(
+				OlyGeoIconsD.UiIcon.FIX_UNLOCKED, vecSize, ratio, OlyGeoThemeD.INK_PRIMARY);
+		ScaledIcon fixedIcon = OlyGeoIconsD.createUiIcon(
+				OlyGeoIconsD.UiIcon.FIX_LOCKED, vecSize, ratio, OlyGeoThemeD.ACCENT);
 		btnFixObject =
-				new ToggleButtonD(app.getScaledIcon(GuiResourcesD.STYLINGBAR_OBJECT_UNFIXED), iconHeight) {
+				new ToggleButtonD(unfixedIcon, iconHeight) {
 
 					private static final long serialVersionUID = 1L;
 
@@ -910,9 +929,9 @@ public class EuclidianStyleBarD extends JToolBar implements ActionListener, Eucl
 							boolean selected = EuclidianStyleBarStatic.checkSelectedFixObject(geos.get(0));
 							btnFixObject.setSelected(selected);
 							if (selected) {
-								btnFixObject.setIcon(app.getScaledIcon(GuiResourcesD.STYLINGBAR_OBJECT_FIXED));
+								btnFixObject.setIcon(fixedIcon);
 							} else {
-								btnFixObject.setIcon(app.getScaledIcon(GuiResourcesD.STYLINGBAR_OBJECT_UNFIXED));
+								btnFixObject.setIcon(unfixedIcon);
 							}
 						}
 					}

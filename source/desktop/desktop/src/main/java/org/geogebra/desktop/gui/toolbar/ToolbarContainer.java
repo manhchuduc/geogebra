@@ -19,11 +19,10 @@ package org.geogebra.desktop.gui.toolbar;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Cursor;
+import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.FontMetrics;
-import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
-import java.awt.SystemColor;
+import java.awt.Graphics;
 import java.awt.event.ComponentEvent;
 import java.awt.event.ComponentListener;
 import java.awt.event.MouseAdapter;
@@ -52,10 +51,11 @@ import org.geogebra.common.main.OptionType;
 import org.geogebra.common.util.StringUtil;
 import org.geogebra.desktop.gui.GuiManagerD;
 import org.geogebra.desktop.gui.dialog.HelpDialog;
+import org.geogebra.desktop.gui.theme.OlyGeoIconsD;
+import org.geogebra.desktop.gui.theme.OlyGeoThemeD;
 import org.geogebra.desktop.gui.view.properties.PropertiesViewD;
 import org.geogebra.desktop.main.AppD;
 import org.geogebra.desktop.main.LocalizationD;
-import org.geogebra.desktop.util.GuiResourcesD;
 
 /**
  * Container for one or multiple toolbars. Takes care of fundamental things such
@@ -138,6 +138,7 @@ public class ToolbarContainer extends JPanel implements ComponentListener {
 		this.app = app;
 		this.loc = app.getLocalization();
 		this.isMain = isMain;
+		setBackground(OlyGeoThemeD.SURFACE_PAPER);
 
 		// add general toolbar
 		toolbars = new ArrayList<>(1);
@@ -158,24 +159,28 @@ public class ToolbarContainer extends JPanel implements ComponentListener {
 	public void buildGui() {
 		removeAll();
 
-		// add visible top border in main toolbar container
+		setBackground(OlyGeoThemeD.SURFACE_PAPER);
+		// add visible bottom separator on top main toolbar container
 		if (isMain) {
 			Border outsideBorder = null;
-			if (orientation == SwingConstants.NORTH || orientation == SwingConstants.SOUTH) {
-				outsideBorder = BorderFactory.createMatteBorder(1, 0, 0, 0, SystemColor.controlShadow);
+			if (orientation == SwingConstants.NORTH) {
+				outsideBorder = OlyGeoThemeD.createSubtleLineBorder(0, 0, 1, 0);
+			} else if (orientation == SwingConstants.SOUTH) {
+				outsideBorder = OlyGeoThemeD.createSubtleLineBorder(1, 0, 0, 0);
 			} else if (orientation == SwingConstants.EAST) {
-				outsideBorder = BorderFactory.createMatteBorder(0, 1, 0, 0, SystemColor.controlShadow);
+				outsideBorder = OlyGeoThemeD.createSubtleLineBorder(0, 1, 0, 0);
 			} else if (orientation == SwingConstants.WEST) {
-				outsideBorder = BorderFactory.createMatteBorder(0, 0, 0, 1, SystemColor.controlShadow);
+				outsideBorder = OlyGeoThemeD.createSubtleLineBorder(0, 0, 0, 1);
 			}
 
 			setBorder(BorderFactory.createCompoundBorder(
-					outsideBorder, BorderFactory.createEmptyBorder(2, 2, 1, 2)));
+					outsideBorder, BorderFactory.createEmptyBorder(6, 10, 6, 10)));
 		} else {
-			setBorder(BorderFactory.createEmptyBorder(2, 2, 1, 2));
+			setBorder(BorderFactory.createEmptyBorder(6, 10, 6, 10));
 		}
 
 		toolbarPanel = new ToolbarPanel();
+		toolbarPanel.setBackground(OlyGeoThemeD.SURFACE_PAPER);
 		updateToolbarPanel();
 
 		// setActiveToolbar also makes the selected toolbar visible,
@@ -184,6 +189,7 @@ public class ToolbarContainer extends JPanel implements ComponentListener {
 
 		// wrap toolbar to be vertically centered
 		gluePanel = new JPanel();
+		gluePanel.setBackground(OlyGeoThemeD.SURFACE_PAPER);
 		gluePanel.setLayout(new BoxLayout(gluePanel, BoxLayout.Y_AXIS));
 		gluePanel.add(Box.createVerticalGlue());
 		gluePanel.add(toolbarPanel);
@@ -216,6 +222,8 @@ public class ToolbarContainer extends JPanel implements ComponentListener {
 		// mode label
 		modeNameLabel = new JLabel();
 		modeNameLabel.setAlignmentX(LEFT_ALIGNMENT);
+		modeNameLabel.setForeground(OlyGeoThemeD.INK_MUTED);
+		modeNameLabel.setFont(OlyGeoThemeD.deriveUiFont(app.getPlainFont(), false));
 
 		// put into panel to
 		if (toolbarHelpPanel == null) {
@@ -224,6 +232,7 @@ public class ToolbarContainer extends JPanel implements ComponentListener {
 		} else {
 			toolbarHelpPanel.removeAll();
 		}
+		toolbarHelpPanel.setBackground(OlyGeoThemeD.SURFACE_PAPER);
 
 		JPanel p = new JPanel(new BorderLayout());
 		p.add(modeNameLabel, loc.borderWest());
@@ -238,9 +247,7 @@ public class ToolbarContainer extends JPanel implements ComponentListener {
 		// toolbarHelpPanel.add(p);
 		toolbarHelpPanel.add(Box.createVerticalGlue());
 
-		Border insideBorder = BorderFactory.createEmptyBorder(2, 10, 2, 0);
-		Border outsideBorder = BorderFactory.createMatteBorder(0, 0, 0, 0, SystemColor.controlShadow);
-		toolbarHelpPanel.setBorder(BorderFactory.createCompoundBorder(outsideBorder, insideBorder));
+		toolbarHelpPanel.setBorder(BorderFactory.createEmptyBorder(2, 12, 2, 0));
 
 		return toolbarHelpPanel;
 	}
@@ -249,29 +256,23 @@ public class ToolbarContainer extends JPanel implements ComponentListener {
 		// undo button
 		AbstractAction undoAction = ((GuiManagerD) app.getGuiManager()).getUndoAction();
 
-		JButton btnUndo = newJButton(GuiResourcesD.MENU_EDIT_UNDO);
+		JButton btnUndo = newUtilityCardButton(OlyGeoIconsD.UiIcon.UNDO);
 		btnUndo.setAction(undoAction);
+		configureUtilityActionButton(btnUndo, OlyGeoIconsD.UiIcon.UNDO);
 		undoAction.putValue("enabled", false);
-		String text = loc.getMenuTooltip("Undo");
-		btnUndo.setText(null);
-		btnUndo.setToolTipText(text);
+		btnUndo.setToolTipText(loc.getMenuTooltip("Undo"));
 		btnUndo.setAlignmentX(RIGHT_ALIGNMENT);
 
 		// redo button
 		AbstractAction redoAction = ((GuiManagerD) app.getGuiManager()).getRedoAction();
-		JButton btnRedo = newJButton(GuiResourcesD.MENU_EDIT_REDO);
+		JButton btnRedo = newUtilityCardButton(OlyGeoIconsD.UiIcon.REDO);
 		btnRedo.setAction(redoAction);
-		text = loc.getMenuTooltip("Redo");
-		btnRedo.setText(null);
-		btnRedo.setToolTipText(text);
+		configureUtilityActionButton(btnRedo, OlyGeoIconsD.UiIcon.REDO);
+		btnRedo.setToolTipText(loc.getMenuTooltip("Redo"));
 		btnRedo.setAlignmentX(RIGHT_ALIGNMENT);
 
-		// properties button
-
-		final JButton btnProperties = newJButton(GuiResourcesD.MENU_OPTIONS);
-		btnProperties.setFocusPainted(false);
-		btnProperties.setBorderPainted(false);
-		btnProperties.setContentAreaFilled(false);
+		// properties / settings button
+		final JButton btnProperties = newUtilityCardButton(OlyGeoIconsD.UiIcon.SETTINGS);
 		btnProperties.setToolTipText(loc.getPlainTooltip("Preferences"));
 		btnProperties.addActionListener(arg0 -> {
 			PropertiesMenu pm = new PropertiesMenu();
@@ -279,7 +280,7 @@ public class ToolbarContainer extends JPanel implements ComponentListener {
 				pm.show(
 						btnProperties,
 						-pm.getPreferredSize().width + btnProperties.getWidth(),
-						btnProperties.getHeight());
+						btnProperties.getHeight() + 4);
 			} else if (orientation == SwingConstants.WEST) {
 				pm.show(btnProperties, 0, -pm.getPreferredSize().height);
 			} else {
@@ -291,74 +292,106 @@ public class ToolbarContainer extends JPanel implements ComponentListener {
 		});
 
 		// help button
-		JButton btnHelp = newJButton(GuiResourcesD.MENU_HELP);
-		btnHelp.setFocusPainted(false);
-		btnHelp.setBorderPainted(false);
-		btnHelp.setContentAreaFilled(false);
+		JButton btnHelp = newUtilityCardButton(OlyGeoIconsD.UiIcon.HELP);
 		btnHelp.setToolTipText(loc.getMenuTooltip("Help"));
 		btnHelp.addActionListener(arg0 -> new HelpDialog(app).openToolHelp());
 
-		JPanel gridButtonPanel = new JPanel(new BorderLayout());
+		JPanel gridButtonPanel = new JPanel();
+		gridButtonPanel.setBackground(OlyGeoThemeD.SURFACE_PAPER);
 
 		if (orientation == SwingConstants.NORTH || orientation == SwingConstants.SOUTH) {
-			JPanel gridPanel = new JPanel(new GridBagLayout());
-			GridBagConstraints c = new GridBagConstraints();
-			c.weightx = 1;
-			c.weighty = 0;
+			gridButtonPanel.setLayout(new BoxLayout(gridButtonPanel, BoxLayout.Y_AXIS));
+			JPanel rowPanel = new JPanel();
+			rowPanel.setOpaque(false);
+			rowPanel.setLayout(new BoxLayout(rowPanel, BoxLayout.X_AXIS));
+
+			JPanel divider = new JPanel();
+			divider.setBackground(OlyGeoThemeD.BORDER_SUBTLE);
+			divider.setPreferredSize(new Dimension(1, 26));
+			divider.setMaximumSize(new Dimension(1, 26));
+			divider.setMinimumSize(new Dimension(1, 26));
 
 			if (loc.isRightToLeftReadingOrder()) {
-				c.gridx = 0;
-				c.gridy = 0;
-				gridPanel.add(btnRedo, c);
-				c.gridx = 1;
-				c.gridy = 0;
-				gridPanel.add(btnUndo, c);
-				c.gridx = 0;
-				c.gridy = 1;
-				gridPanel.add(btnProperties, c);
-				c.gridx = 1;
-				c.gridy = 1;
-				gridPanel.add(btnHelp, c);
-
+				rowPanel.add(btnProperties);
+				rowPanel.add(Box.createHorizontalStrut(5));
+				rowPanel.add(btnHelp);
+				rowPanel.add(Box.createHorizontalStrut(8));
+				rowPanel.add(divider);
+				rowPanel.add(Box.createHorizontalStrut(8));
+				rowPanel.add(btnRedo);
+				rowPanel.add(Box.createHorizontalStrut(5));
+				rowPanel.add(btnUndo);
 			} else {
-				c.gridx = 0;
-				c.gridy = 0;
-				gridPanel.add(btnUndo, c);
-				c.gridx = 1;
-				c.gridy = 0;
-				gridPanel.add(btnRedo, c);
-				c.gridx = 0;
-				c.gridy = 1;
-				gridPanel.add(btnHelp, c);
-				c.gridx = 1;
-				c.gridy = 1;
-				gridPanel.add(btnProperties, c);
+				rowPanel.add(btnUndo);
+				rowPanel.add(Box.createHorizontalStrut(5));
+				rowPanel.add(btnRedo);
+				rowPanel.add(Box.createHorizontalStrut(8));
+				rowPanel.add(divider);
+				rowPanel.add(Box.createHorizontalStrut(8));
+				rowPanel.add(btnHelp);
+				rowPanel.add(Box.createHorizontalStrut(5));
+				rowPanel.add(btnProperties);
 			}
-			gridButtonPanel.add(gridPanel, BorderLayout.NORTH);
 
+			gridButtonPanel.add(Box.createVerticalGlue());
+			gridButtonPanel.add(rowPanel);
+			gridButtonPanel.add(Box.createVerticalGlue());
 		} else {
-			JPanel gridPanel = new JPanel();
+			gridButtonPanel.setLayout(new BorderLayout());
+			JPanel colPanel = new JPanel();
+			colPanel.setBackground(OlyGeoThemeD.SURFACE_PAPER);
 			btnHelp.setAlignmentX(RIGHT_ALIGNMENT);
 			btnProperties.setAlignmentX(RIGHT_ALIGNMENT);
 
-			gridPanel.setLayout(new BoxLayout(gridPanel, BoxLayout.Y_AXIS));
-			gridPanel.add(btnUndo);
-			gridPanel.add(btnRedo);
-			gridPanel.add(btnHelp);
-			gridPanel.add(btnProperties);
-			gridButtonPanel.add(gridPanel, BorderLayout.SOUTH);
-		}
-
-		// add small bottom margin when toolbar is vertical
-		if (orientation == SwingConstants.EAST || orientation == SwingConstants.WEST) {
+			colPanel.setLayout(new BoxLayout(colPanel, BoxLayout.Y_AXIS));
+			colPanel.add(btnUndo);
+			colPanel.add(Box.createVerticalStrut(4));
+			colPanel.add(btnRedo);
+			colPanel.add(Box.createVerticalStrut(4));
+			colPanel.add(btnHelp);
+			colPanel.add(Box.createVerticalStrut(4));
+			colPanel.add(btnProperties);
+			gridButtonPanel.add(colPanel, BorderLayout.SOUTH);
 			gridButtonPanel.setBorder(BorderFactory.createEmptyBorder(0, 0, 5, 0));
 		}
 
 		return gridButtonPanel;
 	}
 
-	private JButton newJButton(GuiResourcesD icon) {
-		return new JButton(app.getScaledIcon(icon, app.getScaledIconSize()));
+	private JButton newUtilityCardButton(OlyGeoIconsD.UiIcon uiIcon) {
+		int cardSize = Math.max(40, app.getToolbarVectorIconSize() + 12);
+		JButton button = new JButton() {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			protected void paintComponent(Graphics g) {
+				OlyGeoThemeD.paintCardButtonBackground(g, this, false, false, 8, 1, 1);
+				super.paintComponent(g);
+			}
+		};
+		Dimension dim = new Dimension(cardSize, cardSize);
+		button.setPreferredSize(dim);
+		button.setMinimumSize(dim);
+		button.setMaximumSize(dim);
+		button.setOpaque(false);
+		button.setContentAreaFilled(false);
+		button.setBorderPainted(false);
+		button.setFocusPainted(false);
+		button.setRolloverEnabled(true);
+		button.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+		button.setBorder(BorderFactory.createEmptyBorder());
+		configureUtilityActionButton(button, uiIcon);
+		return button;
+	}
+
+	private void configureUtilityActionButton(JButton button, OlyGeoIconsD.UiIcon uiIcon) {
+		double ratio = app.getImageManager().getPixelRatio();
+		int iconSize = 20;
+		button.setHideActionText(true);
+		button.setText(null);
+		button.setIcon(OlyGeoIconsD.createUiIcon(uiIcon, iconSize, ratio, OlyGeoThemeD.INK_PRIMARY));
+		button.setDisabledIcon(
+				OlyGeoIconsD.createUiIcon(uiIcon, iconSize, ratio, OlyGeoThemeD.INK_DISABLED));
 	}
 
 	/**
@@ -792,6 +825,8 @@ public class ToolbarContainer extends JPanel implements ComponentListener {
 		private static final long serialVersionUID = 1L;
 
 		private PropertiesMenu() {
+			setBackground(OlyGeoThemeD.SURFACE_WHITE);
+			setBorder(OlyGeoThemeD.createPopupBorder());
 			initMenu();
 		}
 
@@ -801,6 +836,11 @@ public class ToolbarContainer extends JPanel implements ComponentListener {
 				String menuText = loc.getMenu(type.getName());
 				Icon ic = PropertiesViewD.getTypeIcon(app, type);
 				JMenuItem item = new JMenuItem(menuText, ic);
+				item.setFont(OlyGeoThemeD.deriveUiFont(app.getPlainFont(), false));
+				item.setBackground(OlyGeoThemeD.SURFACE_WHITE);
+				item.setForeground(OlyGeoThemeD.INK_TEXT);
+				item.setBorder(BorderFactory.createEmptyBorder(6, 10, 6, 14));
+				item.setIconTextGap(10);
 
 				// not available if no objects yet
 				if (type == OptionType.OBJECTS && app.getKernel().isEmpty()) {

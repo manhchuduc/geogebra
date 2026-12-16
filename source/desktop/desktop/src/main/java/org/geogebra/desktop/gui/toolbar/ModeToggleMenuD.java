@@ -25,6 +25,7 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 
+import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
 import javax.swing.Icon;
 import javax.swing.JMenuItem;
@@ -37,6 +38,7 @@ import javax.swing.Timer;
 
 import org.geogebra.common.euclidian.EuclidianConstants;
 import org.geogebra.common.kernel.ModeSetter;
+import org.geogebra.desktop.gui.theme.OlyGeoThemeD;
 import org.geogebra.desktop.main.AppD;
 
 /**
@@ -69,7 +71,7 @@ public class ModeToggleMenuD extends JPanel {
 
 	private final ToolbarD toolbar;
 
-	static final Color bgColor = Color.white;
+	static final Color bgColor = OlyGeoThemeD.SURFACE_WHITE;
 
 	/**
 	 * @param app application
@@ -80,6 +82,7 @@ public class ModeToggleMenuD extends JPanel {
 		this.app = app;
 		this.bg = bg;
 		setLayout(new BoxLayout(this, BoxLayout.X_AXIS));
+		setOpaque(false);
 		this.toolbar = toolbar;
 
 		tbutton = new ToolToggleButton(this, toolbar, app);
@@ -88,6 +91,7 @@ public class ModeToggleMenuD extends JPanel {
 
 		popMenu = new JPopupMenu();
 		popMenu.setBackground(bgColor);
+		popMenu.setBorder(OlyGeoThemeD.createPopupBorder());
 		popMenu.addMouseListener(popupMouseListener);
 		menuItemList = new ArrayList<>();
 		popupMenuItemListener = new MenuItemListener();
@@ -140,8 +144,11 @@ public class ModeToggleMenuD extends JPanel {
 			return;
 		}
 
-		tbutton.setIcon(mi.getIcon());
-		tbutton.setToolTipText(app.getToolTooltipHTML(Integer.parseInt(mi.getActionCommand())));
+		int modeId = Integer.parseInt(mi.getActionCommand());
+		int barSize = app.getToolbarVectorIconSize();
+		tbutton.setIcon(app.getModeIcon(modeId, OlyGeoThemeD.INK_PRIMARY, barSize));
+		tbutton.setSelectedIcon(app.getModeIcon(modeId, OlyGeoThemeD.ACCENT, barSize));
+		tbutton.setToolTipText(app.getToolTooltipHTML(modeId));
 		tbutton.setActionCommand(mi.getActionCommand());
 		tbutton.setSelected(true);
 		if (imageDialog && ms == ModeSetter.TOOLBAR) {
@@ -156,15 +163,18 @@ public class ModeToggleMenuD extends JPanel {
 	public void addMode(int mode) {
 		// add menu item to popup menu
 		JMenuItem mi = new JMenuItem();
-		mi.setFont(app.getPlainFont());
+		mi.setFont(OlyGeoThemeD.deriveUiFont(app.getPlainFont(), false));
 		mi.setBackground(bgColor);
+		mi.setForeground(OlyGeoThemeD.INK_TEXT);
+		mi.setBorder(BorderFactory.createEmptyBorder(6, 10, 6, 14));
+		mi.setIconTextGap(10);
 
 		// tool name as text
 		mi.setText(app.getToolName(mode));
 
-		Icon icon = app.getModeIcon(mode);
+		Icon popupIcon = app.getModeIcon(mode, OlyGeoThemeD.INK_PRIMARY, 20);
 		String actionText = Integer.toString(mode);
-		mi.setIcon(icon);
+		mi.setIcon(popupIcon);
 		mi.setActionCommand(actionText);
 		mi.addActionListener(popupMenuItemListener);
 		mi.addMouseListener(popupMouseListener);
@@ -174,8 +184,10 @@ public class ModeToggleMenuD extends JPanel {
 		size++;
 
 		if (size == 1) {
-			// init tbutton
-			tbutton.setIcon(icon);
+			// init tbutton with full toolbar icon + selected burgundy icon
+			int barSize = app.getToolbarVectorIconSize();
+			tbutton.setIcon(app.getModeIcon(mode, OlyGeoThemeD.INK_PRIMARY, barSize));
+			tbutton.setSelectedIcon(app.getModeIcon(mode, OlyGeoThemeD.ACCENT, barSize));
 			tbutton.setActionCommand(actionText);
 
 			// tooltip: tool name and tool help

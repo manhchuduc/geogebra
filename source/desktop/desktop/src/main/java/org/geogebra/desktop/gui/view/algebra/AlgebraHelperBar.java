@@ -16,7 +16,9 @@
 
 package org.geogebra.desktop.gui.view.algebra;
 
-import java.awt.Color;
+import java.awt.Cursor;
+import java.awt.Dimension;
+import java.awt.Graphics;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.util.List;
@@ -30,10 +32,11 @@ import javax.swing.JToolBar;
 
 import org.geogebra.common.gui.view.algebra.AlgebraView.SortMode;
 import org.geogebra.common.main.settings.AlgebraStyle;
+import org.geogebra.desktop.gui.theme.OlyGeoIconsD;
+import org.geogebra.desktop.gui.theme.OlyGeoThemeD;
 import org.geogebra.desktop.gui.util.PopupMenuButtonD;
 import org.geogebra.desktop.main.AppD;
 import org.geogebra.desktop.main.LocalizationD;
-import org.geogebra.desktop.util.GuiResourcesD;
 
 /**
  * Helper tool bar for the algebra view which displays some useful buttons to
@@ -85,6 +88,8 @@ public class AlgebraHelperBar extends JToolBar implements ActionListener {
 		this.loc = app.getLocalization();
 		this.algebraStyles = AlgebraStyle.getAvailableValues(app);
 		setFloatable(false);
+		setBackground(OlyGeoThemeD.SURFACE_RAIL);
+		setBorder(BorderFactory.createEmptyBorder());
 
 		addButtons();
 
@@ -96,10 +101,35 @@ public class AlgebraHelperBar extends JToolBar implements ActionListener {
 	 * add the buttons
 	 */
 	protected void addButtons() {
+		double ratio = app.getImageManager().getPixelRatio();
+		int iconSize = 16;
 
-		toggleAuxiliary =
-				new JButton(app.getScaledIcon(GuiResourcesD.STYLINGBAR_ALGEBRAVIEW_AUXILIARY_OBJECTS));
+		toggleAuxiliary = new JButton(
+				OlyGeoIconsD.createUiIcon(
+						OlyGeoIconsD.UiIcon.AUXILIARY, iconSize, ratio, OlyGeoThemeD.INK_PRIMARY)) {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			protected void paintComponent(Graphics g) {
+				OlyGeoThemeD.paintCardButtonBackground(g, this, isSelected(), false, 7);
+				super.paintComponent(g);
+			}
+
+			@Override
+			public Dimension getPreferredSize() {
+				return new Dimension(30, 28);
+			}
+		};
+		toggleAuxiliary.setSelectedIcon(
+				OlyGeoIconsD.createUiIcon(
+						OlyGeoIconsD.UiIcon.AUXILIARY, iconSize, ratio, OlyGeoThemeD.ACCENT));
+		toggleAuxiliary.setOpaque(false);
+		toggleAuxiliary.setContentAreaFilled(false);
+		toggleAuxiliary.setBorderPainted(false);
 		toggleAuxiliary.setFocusPainted(false);
+		toggleAuxiliary.setRolloverEnabled(true);
+		toggleAuxiliary.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+		toggleAuxiliary.setBorder(BorderFactory.createEmptyBorder(4, 7, 4, 7));
 		toggleAuxiliary.addActionListener(this);
 		add(toggleAuxiliary);
 
@@ -109,20 +139,20 @@ public class AlgebraHelperBar extends JToolBar implements ActionListener {
 		buildTreeModeMenu();
 		toggleTypeTreeMode.setPopupMenu(treeModeMenu);
 		toggleTypeTreeMode.setKeepVisible(true);
-		toggleTypeTreeMode.setStandardButton(true); // mouse clicks over total
-		// button region
+		toggleTypeTreeMode.setStandardButton(true);
 		toggleTypeTreeMode.setIcon(
-				app.getScaledIcon(GuiResourcesD.STYLINGBAR_ALGEBRAVIEW_SORT_OBJECTS_BY));
+				OlyGeoIconsD.createUiIcon(
+						OlyGeoIconsD.UiIcon.SORT, iconSize, ratio, OlyGeoThemeD.INK_PRIMARY));
 		add(toggleTypeTreeMode);
 
 		toggleDescriptionMode = new PopupMenuButtonD(app);
 		buildDescriptionMenu();
 		toggleDescriptionMode.setPopupMenu(descriptionMenu);
 		toggleDescriptionMode.setKeepVisible(true);
-		toggleDescriptionMode.setStandardButton(true); // mouse clicks over
-		// total
-		// button region
-		toggleDescriptionMode.setIcon(app.getScaledIcon(GuiResourcesD.FORMULA_BAR));
+		toggleDescriptionMode.setStandardButton(true);
+		toggleDescriptionMode.setIcon(
+				OlyGeoIconsD.createUiIcon(
+						OlyGeoIconsD.UiIcon.FORMULA, iconSize, ratio, OlyGeoThemeD.INK_PRIMARY));
 		add(toggleDescriptionMode);
 	}
 
@@ -159,25 +189,21 @@ public class AlgebraHelperBar extends JToolBar implements ActionListener {
 			app.setShowAuxiliaryObjects(!app.showAuxiliaryObjects());
 			toggleAuxiliary.setSelected(app.showAuxiliaryObjects());
 		}
-		// else if(e.getSource() == toggleLaTeX) {
-		// algebraView.setRenderLaTeX(!algebraView.isRenderLaTeX());
-		// toggleLaTeX.setSelected(!algebraView.isRenderLaTeX());
-		// }
 	}
 
 	void buildTreeModeMenu() {
-
 		if (treeModeMenu == null) {
 			treeModeMenu = new JPopupMenu();
 		}
 		treeModeMenu.removeAll();
+		treeModeMenu.setBackground(OlyGeoThemeD.SURFACE_WHITE);
+		treeModeMenu.setBorder(OlyGeoThemeD.createPopupBorder());
 
 		JLabel title = new JLabel(loc.getMenu("SortBy") + ":");
-		title.setFont(app.getBoldFont());
+		title.setFont(OlyGeoThemeD.deriveUiFont(app.getBoldFont(), false));
+		title.setForeground(OlyGeoThemeD.INK_PRIMARY);
 		title.setIcon(app.getEmptyIcon());
-		title.setBorder(BorderFactory.createEmptyBorder(2, 5, 2, 5));
-		add(title);
-
+		title.setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 8));
 		treeModeMenu.add(title);
 
 		SortMode[] sortModes =
@@ -185,8 +211,9 @@ public class AlgebraHelperBar extends JToolBar implements ActionListener {
 
 		for (int i = 0; i < sortModes.length; i++) {
 			JCheckBoxMenuItem mi = new JCheckBoxMenuItem();
-			mi.setFont(app.getPlainFont());
-			mi.setBackground(Color.white);
+			mi.setFont(OlyGeoThemeD.deriveUiFont(app.getPlainFont(), false));
+			mi.setBackground(OlyGeoThemeD.SURFACE_WHITE);
+			mi.setForeground(OlyGeoThemeD.INK_TEXT);
 			final SortMode sort = sortModes[i];
 			mi.setText(loc.getMenu(sort.toString()));
 
@@ -206,18 +233,21 @@ public class AlgebraHelperBar extends JToolBar implements ActionListener {
 			descriptionMenu = new JPopupMenu();
 		}
 		descriptionMenu.removeAll();
+		descriptionMenu.setBackground(OlyGeoThemeD.SURFACE_WHITE);
+		descriptionMenu.setBorder(OlyGeoThemeD.createPopupBorder());
 
 		JLabel title = new JLabel(loc.getMenu("AlgebraDescriptions") + ":");
-		title.setFont(app.getBoldFont());
+		title.setFont(OlyGeoThemeD.deriveUiFont(app.getBoldFont(), false));
+		title.setForeground(OlyGeoThemeD.INK_PRIMARY);
 		title.setIcon(app.getEmptyIcon());
-		title.setBorder(BorderFactory.createEmptyBorder(2, 5, 2, 5));
-		add(title);
+		title.setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 8));
 		descriptionMenu.add(title);
 
 		algebraStyles.forEach(style -> {
 			JCheckBoxMenuItem mi = new JCheckBoxMenuItem();
-			mi.setFont(app.getPlainFont());
-			mi.setBackground(Color.white);
+			mi.setFont(OlyGeoThemeD.deriveUiFont(app.getPlainFont(), false));
+			mi.setBackground(OlyGeoThemeD.SURFACE_WHITE);
+			mi.setForeground(OlyGeoThemeD.INK_TEXT);
 			mi.setText(loc.getMenu(style.getTranslationKey()));
 			mi.addActionListener(e -> {
 				app.getSettings().getAlgebra().setStyle(style);

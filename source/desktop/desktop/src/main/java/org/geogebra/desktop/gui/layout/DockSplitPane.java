@@ -28,6 +28,7 @@ import javax.swing.plaf.basic.BasicSplitPaneUI;
 import org.geogebra.common.gui.layout.DockComponent;
 import org.geogebra.common.io.layout.DockSplitPaneData;
 import org.geogebra.common.util.DoubleUtil;
+import org.geogebra.desktop.gui.theme.OlyGeoThemeD;
 import org.geogebra.desktop.main.AppD;
 
 /**
@@ -72,6 +73,9 @@ public class DockSplitPane extends JSplitPane implements DockComponent {
 
 		// setResizeWeight(0.5);
 		setBorder(BorderFactory.createEmptyBorder());
+		setDividerSize(2);
+		setContinuousLayout(true);
+		setBackground(OlyGeoThemeD.BORDER_SUBTLE);
 
 		dividerVisible = false;
 		this.addPropertyChangeListener(paneResizeListener);
@@ -152,11 +156,14 @@ public class DockSplitPane extends JSplitPane implements DockComponent {
 	@Override
 	public void updateUI() {
 		super.updateUI();
+		setDividerSize(2);
 
 		SplitPaneUI splitPaneUI = getUI();
 		if (splitPaneUI instanceof BasicSplitPaneUI) {
 			BasicSplitPaneUI basicUI = (BasicSplitPaneUI) splitPaneUI;
 			basicUI.getDivider().setVisible(dividerVisible);
+			basicUI.getDivider().setBackground(OlyGeoThemeD.BORDER_SUBTLE);
+			basicUI.getDivider().setBorder(BorderFactory.createEmptyBorder());
 		}
 	}
 

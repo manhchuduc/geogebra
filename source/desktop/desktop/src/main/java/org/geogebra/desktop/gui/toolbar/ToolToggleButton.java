@@ -17,63 +17,124 @@
 package org.geogebra.desktop.gui.toolbar;
 
 import java.awt.BasicStroke;
-import java.awt.Color;
+import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.Insets;
 import java.awt.Point;
-import java.awt.Stroke;
+import java.awt.RenderingHints;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseListener;
 import java.awt.event.MouseMotionListener;
-import java.awt.geom.GeneralPath;
+import java.awt.geom.Ellipse2D;
+import java.awt.geom.Path2D;
+import java.awt.geom.RoundRectangle2D;
 
 import javax.swing.BorderFactory;
 import javax.swing.Icon;
 import javax.swing.JToggleButton;
 import javax.swing.JToolTip;
 import javax.swing.SwingConstants;
+import javax.swing.SwingUtilities;
 import javax.swing.ToolTipManager;
 
 import org.geogebra.common.main.App;
-import org.geogebra.desktop.awt.GGraphics2DD;
+import org.geogebra.desktop.gui.theme.OlyGeoFrameClockD;
+import org.geogebra.desktop.gui.theme.OlyGeoThemeD;
 
 class ToolToggleButton extends JToggleButton
 		implements MouseListener, MouseMotionListener, ActionListener {
 
 	private static final long serialVersionUID = 1L;
 
-	private int BORDER = 6;
+	private static final int CARD_PADDING = 10;
+	private static final int MIN_SQUARE_SIZE = 48;
+	private static final double HOVER_FADE_RATE = 22.0;
+
 	private int iconWidth;
 	private int iconHeight;
-	private GeneralPath gp;
 	private boolean showToolTipText = true;
 	boolean popupTriangleHighlighting = false;
 	boolean popupTriangleClicked = false;
+	private boolean popupWasShowingOnPress;
 	ModeToggleMenuD menu;
-
-	private static final Color arrowColor = new Color(0, 0, 0, 130);
-	// private static final Color selColor = new Color(166, 11, 30,150);
-	// private static final Color selColor = new Color(17, 26, 100, 200);
-	private static final Color selColor = new Color(0, 0, 153, 200);
-	private static final BasicStroke selStroke = new BasicStroke(3f);
 
 	private final ToolbarD toolbar;
 	private final App app;
 	int defaultInitialDelay;
 	private JToolTip tip;
+	private double hoverProgress;
+	private double chevronProgress;
+	private final OlyGeoFrameClockD.FrameListener frameListener = this::stepHoverTransition;
 
 	ToolToggleButton(ModeToggleMenuD menu, ToolbarD toolbar, App app) {
 		super();
 		this.menu = menu;
 		this.toolbar = toolbar;
 		this.app = app;
+		setContentAreaFilled(false);
+		setBorderPainted(false);
+		setFocusPainted(false);
+		setOpaque(false);
+		setRolloverEnabled(true);
+		setBorder(BorderFactory.createEmptyBorder());
+		setMargin(new Insets(0, 0, 0, 0));
+		setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 		// add own listeners
 		addMouseListener(this);
 		addMouseMotionListener(this);
 		addActionListener(this);
+	}
+
+	private boolean isHoveredState() {
+		return getModel().isRollover()
+				|| menu.getMouseOverButton() == this
+				|| menu.isPopupShowing();
+	}
+
+	private boolean isChevronActiveState() {
+		return menu.size > 1 && menu.getMouseOverButton() == this
+				&& (popupTriangleHighlighting || menu.isPopupShowing());
+	}
+
+	@SuppressWarnings("PMD.UnusedFormalParameter")
+	private boolean stepHoverTransition(long nowNanos, double dtSec) {
+		double targetHover = isHoveredState() && isEnabled() ? 1.0 : 0.0;
+		double targetChevron = isChevronActiveState() && isEnabled() ? 1.0 : 0.0;
+		hoverProgress = OlyGeoFrameClockD.expApproach(
+				hoverProgress, targetHover, HOVER_FADE_RATE, dtSec, 0.005);
+		chevronProgress = OlyGeoFrameClockD.expApproach(
+				chevronProgress, targetChevron, HOVER_FADE_RATE, dtSec, 0.005);
+		repaint();
+		return Math.abs(targetHover - hoverProgress) > 0.005
+				|| Math.abs(targetChevron - chevronProgress) > 0.005;
+	}
+
+	private void syncHoverTransition() {
+		double targetHover = isHoveredState() && isEnabled() ? 1.0 : 0.0;
+		double targetChevron = isChevronActiveState() && isEnabled() ? 1.0 : 0.0;
+		if (Math.abs(targetHover - hoverProgress) > 0.005
+				|| Math.abs(targetChevron - chevronProgress) > 0.005) {
+			OlyGeoFrameClockD.getInstance().register(frameListener);
+		} else {
+			OlyGeoFrameClockD.getInstance().unregister(frameListener);
+		}
+	}
+
+	@Override
+	public void setSelected(boolean b) {
+		super.setSelected(b);
+		syncHoverTransition();
+		repaint();
+	}
+
+	@Override
+	public void removeNotify() {
+		OlyGeoFrameClockD.getInstance().unregister(frameListener);
+		super.removeNotify();
 	}
 
 	@Override
@@ -93,14 +154,13 @@ class ToolToggleButton extends JToggleButton
 	@Override
 	public void setIcon(Icon icon) {
 		super.setIcon(icon);
+		if (icon == null) {
+			return;
+		}
 		iconWidth = icon.getIconWidth();
 		iconHeight = icon.getIconHeight();
-		BORDER = (int) Math.round(icon.getIconWidth() * 0.1875); // 6 pixel
-		// border
-		// for 32
-		// pixel
-		// icon
-		Dimension dim = new Dimension(iconWidth + 2 * BORDER, iconHeight + 2 * BORDER);
+		int side = Math.max(MIN_SQUARE_SIZE, Math.max(iconWidth, iconHeight) + 2 * CARD_PADDING);
+		Dimension dim = new Dimension(side, side);
 		setPreferredSize(dim);
 		setMinimumSize(dim);
 		setMaximumSize(dim);
@@ -108,89 +168,93 @@ class ToolToggleButton extends JToggleButton
 
 	@Override
 	public void paint(Graphics g) {
-		Graphics2D g2 = (Graphics2D) g;
-		Stroke oldStroke = g2.getStroke();
+		syncHoverTransition();
+		Graphics2D g2 = (Graphics2D) g.create();
+		try {
+			g2.setRenderingHint(
+					RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+			g2.setRenderingHint(
+					RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
 
-		super.paint(g2);
+			int w = getWidth();
+			int h = getHeight();
 
-		if (isSelected()) {
-			g2.setColor(selColor);
-			g2.setStroke(selStroke);
-			g2.drawRect(BORDER - 1, BORDER - 1, iconWidth + 1, iconHeight + 1);
+			RoundRectangle2D.Double card = new RoundRectangle2D.Double(2, 2, w - 4.0, h - 4.0, 10, 10);
+			RoundRectangle2D.Double outline =
+					new RoundRectangle2D.Double(2.5, 2.5, w - 5.0, h - 5.0, 10, 10);
 
-			g2.setStroke(oldStroke);
-		}
-
-		// draw little arrow (for popup menu)
-		if (menu.size > 1) {
-			if (gp == null) {
-				initPath();
-			}
-			GGraphics2DD.setAntialiasing(g2);
-
-			if (menu.getMouseOverButton() == this
-					&& (popupTriangleHighlighting || menu.isPopupShowing())) {
-
-				int x = BORDER + iconWidth + 2;
-				int y = BORDER + iconHeight + 1;
-
-				// background glow circle
-				g2.setColor(Color.LIGHT_GRAY);
-				if (iconWidth <= 32) {
-					g2.fillOval(x - 9, y - 9, 12, 12);
-				} else if (iconWidth <= 40) {
-					g2.fillOval(x - 10, y - 9, 13, 13);
-				} else if (iconWidth <= 50) {
-					g2.fillOval(x - 11, y - 9, 14, 14);
-				} else {
-					g2.fillOval(x - 12, y - 12, 15, 15);
-				}
-				g2.setColor(Color.red);
-				g2.fill(gp);
-				g2.setColor(Color.black);
-				g2.draw(gp);
+			if (isSelected()) {
+				g2.setColor(OlyGeoThemeD.SURFACE_ACTIVE);
+				g2.fill(card);
+				g2.setColor(OlyGeoThemeD.ACCENT);
+				g2.setStroke(new BasicStroke(1.35f));
+				g2.draw(outline);
 			} else {
-				g2.setColor(Color.white);
-				g2.fill(gp);
-				g2.setColor(arrowColor);
-				g2.draw(gp);
+				g2.setColor(OlyGeoThemeD.lerpColor(
+						OlyGeoThemeD.SURFACE_WHITE, OlyGeoThemeD.SURFACE_HOVER, hoverProgress));
+				g2.fill(card);
+				g2.setColor(OlyGeoThemeD.lerpColor(
+						OlyGeoThemeD.BORDER_TOOL_IDLE, OlyGeoThemeD.BORDER_CONTROL, hoverProgress));
+				g2.setStroke(new BasicStroke(1f));
+				g2.draw(outline);
 			}
+
+			super.paint(g2);
+
+			// Minimalist bottom-right down-chevron when tool has submenu choices
+			if (menu.size > 1) {
+				double cx = w - 9.0;
+				double cy = h - 8.5;
+				if (chevronProgress > 0.01) {
+					int pillAlpha = (int) Math.round(
+							OlyGeoThemeD.SURFACE_PRESSED.getAlpha() * chevronProgress);
+					g2.setColor(new java.awt.Color(
+							OlyGeoThemeD.SURFACE_PRESSED.getRed(),
+							OlyGeoThemeD.SURFACE_PRESSED.getGreen(),
+							OlyGeoThemeD.SURFACE_PRESSED.getBlue(),
+							Math.max(0, Math.min(255, pillAlpha))));
+					g2.fill(new Ellipse2D.Double(cx - 5.5, cy - 5.0, 11.0, 10.0));
+				}
+
+				Path2D.Double chevron = new Path2D.Double();
+				chevron.moveTo(cx - 2.8, cy - 1.4);
+				chevron.lineTo(cx, cy + 1.5);
+				chevron.lineTo(cx + 2.8, cy - 1.4);
+
+				if (isSelected()) {
+					g2.setColor(OlyGeoThemeD.ACCENT);
+				} else {
+					g2.setColor(OlyGeoThemeD.lerpColor(
+							OlyGeoThemeD.INK_MUTED, OlyGeoThemeD.ACCENT, chevronProgress));
+				}
+				g2.setStroke(new BasicStroke(1.35f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+				g2.draw(chevron);
+			}
+		} finally {
+			g2.dispose();
 		}
 	}
 
-	private void initPath() {
-		gp = new GeneralPath();
-		int x = BORDER + iconWidth + 2;
-		int y = BORDER + iconHeight + 1;
-
-		if (iconWidth <= 40) {
-			gp.moveTo(x - 6, y - 5);
-			gp.lineTo(x, y - 5);
-			gp.lineTo(x - 3, y);
-		} else {
-			gp.moveTo(x - 8, y - 7);
-			gp.lineTo(x, y - 7);
-			gp.lineTo(x - 4, y);
+	static int getPopupZoneTopY(int buttonHeight) {
+		if (buttonHeight <= 0) {
+			return 0;
 		}
+		int cardHeight = Math.max(1, buttonHeight - 4);
+		return 2 + cardHeight * 2 / 3;
+	}
 
-		/*
-		 * if (iconWidth > 32) { gp.moveTo(x - 8, y - 7); gp.lineTo(x, y - 7);
-		 * gp.lineTo(x - 4, y); } else if (iconWidth > 20) { gp.moveTo(x - 6, y
-		 * - 5); gp.lineTo(x, y - 5); gp.lineTo(x - 3, y); } else { gp.moveTo(x
-		 * - 4, y - 3); gp.lineTo(x, y - 3); gp.lineTo(x - 2, y); }
-		 */
-		gp.closePath();
+	static boolean isInPopupZone(int y, int buttonHeight) {
+		return buttonHeight > 0 && y >= getPopupZoneTopY(buttonHeight) && y < buttonHeight;
 	}
 
 	private boolean popupTriangleClicked(int y) {
-		popupTriangleClicked = menu.size > 1 && y > iconHeight - 4;
+		popupTriangleClicked = menu.size > 1 && isInPopupZone(y, getHeight());
 		return popupTriangleClicked;
 	}
 
 	@Override
 	public void mouseClicked(MouseEvent e) {
-		if (!menu.isPopupShowing()
-				&& (popupTriangleClicked(e.getY()) || e.getClickCount() == 2)) {
+		if (!menu.isPopupShowing() && menu.size > 1 && e.getClickCount() == 2) {
 			showToolTipText = false;
 			menu.setPopupVisible(true);
 		} else if (menu.isPopupShowing() && !popupTriangleClicked(e.getY())
@@ -201,7 +265,6 @@ class ToolToggleButton extends JToggleButton
 
 	@Override
 	public void mouseEntered(MouseEvent arg0) {
-
 		defaultInitialDelay = ToolTipManager.sharedInstance().getInitialDelay();
 		menu.cancelPopupHide();
 		if (toolbar.preventToolTipDelay()) {
@@ -209,14 +272,22 @@ class ToolToggleButton extends JToggleButton
 		}
 		showToolTipText = !menu.isPopupShowing();
 		menu.setMouseOverButton(this);
+		boolean inZone = menu.size > 1 && isInPopupZone(arg0.getY(), getHeight());
+		if (popupTriangleHighlighting != inZone) {
+			popupTriangleHighlighting = inZone;
+		}
+		syncHoverTransition();
+		repaint();
 	}
 
 	@Override
 	public void mousePressed(MouseEvent e) {
+		popupWasShowingOnPress = menu.isPopupShowing();
 		popupTriangleClicked(e.getY());
-		if (menu.isPopupShowing()) {
+		if (popupWasShowingOnPress) {
 			menu.setPopupVisible(false);
 		}
+		syncHoverTransition();
 	}
 
 	@Override
@@ -227,18 +298,31 @@ class ToolToggleButton extends JToggleButton
 		menu.setMouseOverButton(null);
 		if (popupTriangleHighlighting) {
 			popupTriangleHighlighting = false;
-			repaint();
 		}
 
 		menu.schedulePopupHide();
 
 		toolTipManager.setInitialDelay(defaultInitialDelay);
 		showToolTipText = true;
+		syncHoverTransition();
+		repaint();
 	}
 
 	@Override
 	public void mouseReleased(MouseEvent e) {
-		// nothing to do
+		boolean shouldOpenPopup = SwingUtilities.isLeftMouseButton(e)
+				&& !popupWasShowingOnPress
+				&& popupTriangleClicked
+				&& menu.size > 1
+				&& contains(e.getPoint())
+				&& isInPopupZone(e.getY(), getHeight())
+				&& !menu.isPopupShowing();
+		popupWasShowingOnPress = false;
+		if (shouldOpenPopup) {
+			showToolTipText = false;
+			menu.setPopupVisible(true);
+		}
+		syncHoverTransition();
 	}
 
 	@Override
@@ -258,11 +342,12 @@ class ToolToggleButton extends JToggleButton
 	public void mouseMoved(MouseEvent e) {
 		showToolTipText = !menu.isPopupShowing();
 
-		// highlight popup menu triangle
+		// highlight popup menu chevron
 		if (menu.size > 1 && popupTriangleHighlighting != popupTriangleClicked(e.getY())) {
 			popupTriangleHighlighting = !popupTriangleHighlighting;
 			repaint();
 		}
+		syncHoverTransition();
 	}
 
 	@Override
@@ -276,7 +361,6 @@ class ToolToggleButton extends JToggleButton
 
 	@Override
 	public Point getToolTipLocation(MouseEvent event) {
-
 		Point p = new Point();
 		switch (app.getToolbarPosition()) {
 			case SwingConstants.NORTH:
@@ -292,7 +376,6 @@ class ToolToggleButton extends JToggleButton
 				} else {
 					p.y += this.getHeight();
 				}
-
 				break;
 			case SwingConstants.WEST:
 				p.y = this.getY();
@@ -308,7 +391,6 @@ class ToolToggleButton extends JToggleButton
 				}
 				break;
 		}
-
 		return p;
 	}
 }

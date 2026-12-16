@@ -17,14 +17,12 @@
 package org.geogebra.desktop.gui.layout;
 
 import java.awt.BorderLayout;
-import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.GraphicsEnvironment;
 import java.awt.Rectangle;
-import java.awt.SystemColor;
 import java.awt.Window;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
@@ -59,6 +57,8 @@ import org.geogebra.common.util.debug.Log;
 import org.geogebra.desktop.awt.GRectangleD;
 import org.geogebra.desktop.gui.GuiManagerD;
 import org.geogebra.desktop.gui.app.GeoGebraFrame;
+import org.geogebra.desktop.gui.theme.OlyGeoIconsD;
+import org.geogebra.desktop.gui.theme.OlyGeoThemeD;
 import org.geogebra.desktop.gui.toolbar.ToolbarContainer;
 import org.geogebra.desktop.gui.toolbar.ToolbarD;
 import org.geogebra.desktop.gui.util.LayoutUtil;
@@ -434,24 +434,15 @@ public abstract class DockPanelD extends JPanel
 	 */
 	protected JComponent createFocusPanel() {
 		titleLabel = new JLabel(loc.getMenu(title));
-		titleLabel.setFont(app.getPlainFont());
-		titleLabel.setForeground(Color.darkGray);
+		titleLabel.setFont(OlyGeoThemeD.deriveUiFont(app.getBoldFont(), false));
+		titleLabel.setForeground(OlyGeoThemeD.INK_PRIMARY);
 
-		JPanel p = new JPanel(new FlowLayout(app.flowLeft(), 2, 1));
-
-		if (app.getLocalization().isRightToLeftReadingOrder()) {
-			p.add(titleLabel);
-			p.add(Box.createHorizontalStrut(2));
-			if (this.hasStyleBar) {
-				p.add(this.toggleStyleBarButton);
-			}
-		} else {
-			if (this.hasStyleBar) {
-				p.add(this.toggleStyleBarButton);
-			}
-			p.add(Box.createHorizontalStrut(2));
-			p.add(titleLabel);
+		JPanel p = new JPanel(new BorderLayout(4, 0));
+		p.setOpaque(false);
+		if (this.hasStyleBar) {
+			p.add(this.toggleStyleBarButton, loc.borderWest());
 		}
+		p.add(titleLabel, BorderLayout.CENTER);
 		return p;
 	}
 
@@ -470,6 +461,7 @@ public abstract class DockPanelD extends JPanel
 
 		// create button panel
 		buttonPanel = new JPanel();
+		buttonPanel.setOpaque(false);
 		buttonPanel.setLayout(new FlowLayout(app.flowRight(), 0, 1));
 		if (app.getLocalization().isRightToLeftReadingOrder()) {
 			buttonPanel.add(closeButton);
@@ -489,16 +481,19 @@ public abstract class DockPanelD extends JPanel
 
 		// Custom border for the major panels (title, stylebar and toolbar)
 		Border panelBorder = BorderFactory.createCompoundBorder(
-				BorderFactory.createMatteBorder(0, 0, 1, 0, SystemColor.controlShadow),
-				BorderFactory.createEmptyBorder(0, 2, 0, 2));
+				OlyGeoThemeD.createSubtleLineBorder(0, 0, 1, 0),
+				BorderFactory.createEmptyBorder(4, 10, 4, 10));
 
 		// create style bar panel
 		styleBarPanel = new JPanel(new BorderLayout(1, 2));
+		styleBarPanel.setBackground(OlyGeoThemeD.SURFACE_RAIL);
 		styleBarPanel.setBorder(panelBorder);
 		styleBarPanel.addMouseListener(this);
 
 		styleBarButtonPanel = new JPanel(new BorderLayout());
+		styleBarButtonPanel.setOpaque(false);
 		JPanel p = new JPanel(new FlowLayout(0, 0, app.flowLeft()));
+		p.setOpaque(false);
 		if (this.hasStyleBar) {
 			p.add(toggleStyleBarButton2);
 		}
@@ -506,14 +501,17 @@ public abstract class DockPanelD extends JPanel
 
 		styleBarButtonPanel.add(p, BorderLayout.NORTH);
 		styleBarPanel.add(styleBarButtonPanel, loc.borderWest());
-		styleBarPanel.add(LayoutUtil.flowPanelRight(0, 0, 4, unwindowButton2), loc.borderEast());
+		JPanel unwindowWrap = LayoutUtil.flowPanelRight(0, 0, 4, unwindowButton2);
+		unwindowWrap.setOpaque(false);
+		styleBarPanel.add(unwindowWrap, loc.borderEast());
 
 		// construct the title panel and add all elements
 		titlePanel = new JPanel();
+		titlePanel.setBackground(OlyGeoThemeD.SURFACE_RAIL);
 		titlePanel.setBorder(panelBorder);
-		titlePanel.setLayout(new BorderLayout());
+		titlePanel.setLayout(new BorderLayout(6, 0));
 
-		titlePanel.add(createFocusPanel(), loc.borderWest());
+		titlePanel.add(createFocusPanel(), BorderLayout.CENTER);
 		titlePanel.add(buttonPanel, loc.borderEast());
 		titlePanel.addMouseListener(this); // dragging to reconfigure
 		titlePanel.addMouseListener(new ButtonHider());
@@ -521,6 +519,7 @@ public abstract class DockPanelD extends JPanel
 		// create toolbar panel
 		if (hasToolbar()) {
 			toolbarPanel = new JPanel(new BorderLayout());
+			toolbarPanel.setBackground(OlyGeoThemeD.SURFACE_PAPER);
 			toolbarPanel.setBorder(panelBorder);
 		}
 
@@ -544,63 +543,59 @@ public abstract class DockPanelD extends JPanel
 	}
 
 	private void createButtons() {
-		int toggleSize = (int) Math.round(app.getScaledIconSize() * 0.75);
+		int toggleSize = Math.max(22, (int) Math.round(app.getScaledIconSize() * 0.9));
+		double ratio = app.getImageManager().getPixelRatio();
+		int iconSize = 14;
+
 		// button to show/hide styling bar and the title panel buttons
 		toggleStyleBarButton = new JButton();
 		toggleStyleBarButton.addActionListener(this);
-		toggleStyleBarButton.setFocusPainted(false);
-		toggleStyleBarButton.setBorderPainted(false);
-		toggleStyleBarButton.setContentAreaFilled(false);
+		OlyGeoThemeD.styleDockHeaderButton(toggleStyleBarButton);
 		toggleStyleBarButton.setPreferredSize(new Dimension(toggleSize, toggleSize));
-		toggleStyleBarButton.setRolloverEnabled(true);
 
 		// button to show/hide styling bar if the title panel is invisible
 		toggleStyleBarButton2 = new JButton();
-		toggleStyleBarButton2.setFocusPainted(false);
-		toggleStyleBarButton2.setBorderPainted(false);
-		toggleStyleBarButton2.setContentAreaFilled(false);
+		OlyGeoThemeD.styleDockHeaderButton(toggleStyleBarButton2);
 		toggleStyleBarButton2.setPreferredSize(new Dimension(toggleSize, toggleSize));
 		toggleStyleBarButton2.addActionListener(this);
-		toggleStyleBarButton2.setRolloverEnabled(true);
 
 		updateToggleStyleBarButtons();
 
 		// button to insert the view in the main window
-		unwindowButton = new JButton(app.getScaledIcon(GuiResourcesD.VIEW_UNWINDOW));
+		unwindowButton = new JButton(OlyGeoIconsD.createUiIcon(
+				OlyGeoIconsD.UiIcon.DOCK_IN, iconSize, ratio, OlyGeoThemeD.INK_MUTED));
 		unwindowButton.addActionListener(this);
-		unwindowButton.setFocusPainted(false);
-		unwindowButton.setContentAreaFilled(false);
-		unwindowButton.setBorderPainted(false);
-		int iconSize = 16; // app.getScaledIconSize();
-		unwindowButton.setPreferredSize(new Dimension(iconSize, iconSize));
+		OlyGeoThemeD.styleDockHeaderButton(unwindowButton);
+		int btnSize = 20;
+		unwindowButton.setPreferredSize(new Dimension(btnSize, btnSize));
 
 		// button to insert the view in the main window
-		unwindowButton2 = new JButton(app.getScaledIcon(GuiResourcesD.VIEW_UNWINDOW));
+		unwindowButton2 = new JButton(OlyGeoIconsD.createUiIcon(
+				OlyGeoIconsD.UiIcon.DOCK_IN, iconSize, ratio, OlyGeoThemeD.INK_MUTED));
 		unwindowButton2.addActionListener(this);
-		unwindowButton2.setFocusPainted(false);
-		unwindowButton2.setContentAreaFilled(false);
-		unwindowButton2.setBorderPainted(false);
-		unwindowButton2.setPreferredSize(new Dimension(iconSize, iconSize));
+		OlyGeoThemeD.styleDockHeaderButton(unwindowButton2);
+		unwindowButton2.setPreferredSize(new Dimension(btnSize, btnSize));
 
 		// button to display the view in a separate window
-		windowButton = new JButton(app.getScaledIcon(GuiResourcesD.VIEW_WINDOW));
+		windowButton = new JButton(OlyGeoIconsD.createUiIcon(
+				OlyGeoIconsD.UiIcon.UNDOCK, iconSize, ratio, OlyGeoThemeD.INK_MUTED));
 		windowButton.addActionListener(this);
-		windowButton.setFocusPainted(false);
-		windowButton.setContentAreaFilled(false);
-		windowButton.setBorderPainted(false);
-		windowButton.setPreferredSize(new Dimension(iconSize, iconSize));
+		OlyGeoThemeD.styleDockHeaderButton(windowButton);
+		windowButton.setPreferredSize(new Dimension(btnSize, btnSize));
 
 		// button to close the view
-		closeButton = new JButton(app.getScaledIcon(GuiResourcesD.VIEW_CLOSE));
+		closeButton = new JButton(OlyGeoIconsD.createUiIcon(
+				OlyGeoIconsD.UiIcon.CLOSE, iconSize, ratio, OlyGeoThemeD.INK_MUTED));
 		closeButton.addActionListener(this);
-		closeButton.setFocusPainted(false);
-		closeButton.setPreferredSize(new Dimension(iconSize, iconSize));
+		OlyGeoThemeD.styleDockHeaderButton(closeButton);
+		closeButton.setPreferredSize(new Dimension(btnSize, btnSize));
 
 		// button to toggle maximize/normal state
-		maximizeButton = new JButton(app.getScaledIcon(GuiResourcesD.VIEW_MAXIMIZE));
+		maximizeButton = new JButton(OlyGeoIconsD.createUiIcon(
+				OlyGeoIconsD.UiIcon.MAXIMIZE, iconSize, ratio, OlyGeoThemeD.INK_MUTED));
 		maximizeButton.addActionListener(this);
-		maximizeButton.setFocusPainted(false);
-		maximizeButton.setPreferredSize(new Dimension(iconSize, iconSize));
+		OlyGeoThemeD.styleDockHeaderButton(maximizeButton);
+		maximizeButton.setPreferredSize(new Dimension(btnSize, btnSize));
 	}
 
 	/**
@@ -732,11 +727,14 @@ public abstract class DockPanelD extends JPanel
 			titleLabel.setVisible(false);
 		}
 
-		if (isMaximized()) {
-			maximizeButton.setIcon(app.getScaledIcon(GuiResourcesD.VIEW_UNMAXIMIZE));
-		} else {
-			maximizeButton.setIcon(app.getScaledIcon(GuiResourcesD.VIEW_MAXIMIZE));
-		}
+		double ratio = app.getImageManager().getPixelRatio();
+		maximizeButton.setIcon(OlyGeoIconsD.createUiIcon(
+				isMaximized()
+						? OlyGeoIconsD.UiIcon.UNMAXIMIZE
+						: OlyGeoIconsD.UiIcon.MAXIMIZE,
+				14,
+				ratio,
+				OlyGeoThemeD.INK_MUTED));
 
 		updateLabels();
 	}
@@ -1209,15 +1207,17 @@ public abstract class DockPanelD extends JPanel
 	}
 
 	private void updateToggleStyleBarButtons() {
+		double ratio = app.getImageManager().getPixelRatio();
+		Icon chevron = OlyGeoIconsD.createUiIcon(
+				showStyleBar ? OlyGeoIconsD.UiIcon.CHEVRON_DOWN : OlyGeoIconsD.UiIcon.CHEVRON_RIGHT,
+				12,
+				ratio,
+				OlyGeoThemeD.INK_MUTED);
 		if (toggleStyleBarButton != null) {
-			if (showStyleBar) {
-				toggleStyleBarButton.setIcon(app.getScaledIcon(GuiResourcesD.TRIANGLE_DOWN));
-			} else {
-				toggleStyleBarButton.setIcon(app.getScaledIcon(GuiResourcesD.TRIANGLE_RIGHT));
-			}
+			toggleStyleBarButton.setIcon(chevron);
 		}
 		if (toggleStyleBarButton2 != null) {
-			toggleStyleBarButton2.setIcon(toggleStyleBarButton.getIcon());
+			toggleStyleBarButton2.setIcon(chevron);
 		}
 	}
 
@@ -1389,11 +1389,8 @@ public abstract class DockPanelD extends JPanel
 	 */
 	protected void setTitleLabelFocus() {
 		if (dockManager.hasFullFocusSystem()) {
-			if (titleIsBold()) {
-				titleLabel.setFont(app.getBoldFont());
-			} else {
-				titleLabel.setFont(app.getPlainFont());
-			}
+			titleLabel.setFont(OlyGeoThemeD.deriveUiFont(
+					titleIsBold() ? app.getBoldFont() : app.getPlainFont(), false));
 		}
 	}
 
@@ -1670,39 +1667,38 @@ public abstract class DockPanelD extends JPanel
 		if (toggleStyleBarButton == null) {
 			return;
 		}
-		int iconSize = app.getScaledIconSize();
+		double ratio = app.getImageManager().getPixelRatio();
+		int toggleSize = Math.max(22, (int) Math.round(app.getScaledIconSize() * 0.9));
+		int iconSize = 14;
+		int btnSize = 20;
 
-		int toggleSize = (int) Math.round(app.getScaledIconSize() * 0.75);
-		// button to show/hide styling bar and the title panel buttons
 		toggleStyleBarButton.setPreferredSize(new Dimension(toggleSize, toggleSize));
-
-		// button to show/hide styling bar if the title panel is invisible
 		toggleStyleBarButton2.setPreferredSize(new Dimension(toggleSize, toggleSize));
 
-		// button to insert the view in the main window
-		unwindowButton.setIcon(app.getScaledIcon(GuiResourcesD.VIEW_UNWINDOW));
-		unwindowButton.setPreferredSize(new Dimension(iconSize, iconSize));
+		Icon dockInIcon = OlyGeoIconsD.createUiIcon(
+				OlyGeoIconsD.UiIcon.DOCK_IN, iconSize, ratio, OlyGeoThemeD.INK_MUTED);
+		unwindowButton.setIcon(dockInIcon);
+		unwindowButton.setPreferredSize(new Dimension(btnSize, btnSize));
 
-		// button to insert the view in the main window
-		unwindowButton2.setIcon(app.getScaledIcon(GuiResourcesD.VIEW_UNWINDOW));
-		unwindowButton2.setPreferredSize(new Dimension(iconSize, iconSize));
+		unwindowButton2.setIcon(dockInIcon);
+		unwindowButton2.setPreferredSize(new Dimension(btnSize, btnSize));
 
-		// button to display the view in a separate window
-		windowButton.setIcon(app.getScaledIcon(GuiResourcesD.VIEW_WINDOW));
-		windowButton.setPreferredSize(new Dimension(iconSize, iconSize));
+		windowButton.setIcon(OlyGeoIconsD.createUiIcon(
+				OlyGeoIconsD.UiIcon.UNDOCK, iconSize, ratio, OlyGeoThemeD.INK_MUTED));
+		windowButton.setPreferredSize(new Dimension(btnSize, btnSize));
 
-		// button to close the view
-		closeButton.setIcon(app.getScaledIcon(GuiResourcesD.VIEW_CLOSE));
-		closeButton.setPreferredSize(new Dimension(iconSize, iconSize));
+		closeButton.setIcon(OlyGeoIconsD.createUiIcon(
+				OlyGeoIconsD.UiIcon.CLOSE, iconSize, ratio, OlyGeoThemeD.INK_MUTED));
+		closeButton.setPreferredSize(new Dimension(btnSize, btnSize));
 
-		// button to toggle maximize/normal state
-		maximizeButton.setPreferredSize(new Dimension(iconSize, iconSize));
-
-		if (isMaximized()) {
-			maximizeButton.setIcon(app.getScaledIcon(GuiResourcesD.VIEW_UNMAXIMIZE));
-		} else {
-			maximizeButton.setIcon(app.getScaledIcon(GuiResourcesD.VIEW_MAXIMIZE));
-		}
+		maximizeButton.setPreferredSize(new Dimension(btnSize, btnSize));
+		maximizeButton.setIcon(OlyGeoIconsD.createUiIcon(
+				isMaximized()
+						? OlyGeoIconsD.UiIcon.UNMAXIMIZE
+						: OlyGeoIconsD.UiIcon.MAXIMIZE,
+				iconSize,
+				ratio,
+				OlyGeoThemeD.INK_MUTED));
 		updateToggleStyleBarButtons();
 	}
 

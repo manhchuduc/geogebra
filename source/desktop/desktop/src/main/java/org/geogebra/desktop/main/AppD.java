@@ -23,17 +23,16 @@ import java.awt.Component;
 import java.awt.ComponentOrientation;
 import java.awt.Container;
 import java.awt.Cursor;
-import java.awt.Dimension;
 import java.awt.EventQueue;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GraphicsEnvironment;
+import java.awt.HeadlessException;
 import java.awt.Image;
 import java.awt.KeyEventDispatcher;
 import java.awt.KeyboardFocusManager;
 import java.awt.Point;
 import java.awt.Rectangle;
-import java.awt.SystemColor;
 import java.awt.Toolkit;
 import java.awt.datatransfer.Clipboard;
 import java.awt.datatransfer.DataFlavor;
@@ -66,6 +65,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.text.DateFormat;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Date;
 import java.util.LinkedList;
 import java.util.Locale;
@@ -203,6 +203,8 @@ import org.geogebra.desktop.gui.inputbar.AlgebraInputD;
 import org.geogebra.desktop.gui.layout.DockBar;
 import org.geogebra.desktop.gui.layout.DockPanelD;
 import org.geogebra.desktop.gui.layout.LayoutD;
+import org.geogebra.desktop.gui.theme.OlyGeoIconsD;
+import org.geogebra.desktop.gui.theme.OlyGeoThemeD;
 import org.geogebra.desktop.gui.toolbar.ToolbarContainer;
 import org.geogebra.desktop.gui.util.ImageSelection;
 import org.geogebra.desktop.headless.GFileHandler;
@@ -358,7 +360,7 @@ public class AppD extends App implements KeyEventDispatcher, AppDI {
 	/**
 	 * made a little darker in ggb40 (problem showing on some projectors)
 	 */
-	public static final Color COLOR_SELECTION = new Color(210, 210, 225);
+	public static final Color COLOR_SELECTION = OlyGeoThemeD.SURFACE_SELECTION;
 
 	// ==============================================================
 	// MODEL & MANAGER fields
@@ -635,10 +637,15 @@ public class AppD extends App implements KeyEventDispatcher, AppDI {
 		try {
 			System.setProperty("flatlaf.menuBarEmbedded", "false");
 
-			UIManager.setLookAndFeel(new FlatLightLaf());
-			UIManager.put("Table.showHorizontalLines", true);
-			UIManager.put("Table.showVerticalLines", true);
-			UIManager.put("Table.intercellSpacing", new Dimension(1, 1));
+			FlatLightLaf laf = new FlatLightLaf();
+			laf.setExtraDefaults(Collections.singletonMap("@accentColor", "#832e37"));
+			UIManager.setLookAndFeel(laf);
+			OlyGeoThemeD.install();
+			try {
+				Toolkit.getDefaultToolkit().setDynamicLayout(true);
+			} catch (HeadlessException | SecurityException ex) {
+				Log.debug("Ignoring dynamic layout setup: " + ex.getMessage());
+			}
 			return;
 		} catch (Exception ex) {
 			Log.warn("Failed to initialize LaF");
@@ -1674,7 +1681,9 @@ public class AppD extends App implements KeyEventDispatcher, AppDI {
 	public ScaledIcon getToolBarImage(String modeText, Color borderColor) {
 
 		Image icon = imageManager.getImageIcon(
-				imageManager.getToolImageResource(modeText), borderColor, Color.WHITE);
+				imageManager.getToolImageResource(modeText),
+				borderColor,
+				borderColor != null ? Color.WHITE : null);
 
 		/*
 		 * mathieu 2010-04-10 see ImageManager3D.getImageResourceGeoGebra() if
@@ -1687,6 +1696,8 @@ public class AppD extends App implements KeyEventDispatcher, AppDI {
 			icon = getToolIconImage(borderColor);
 
 			Log.debug("icon missing for mode " + modeText);
+		} else if (borderColor == null) {
+			icon = OlyGeoThemeD.makeWhiteBackgroundTransparent(icon);
 		}
 		// scale icon if necessary
 		int maxSize = imageManager.getMaxIconSize();
@@ -1705,7 +1716,8 @@ public class AppD extends App implements KeyEventDispatcher, AppDI {
 			res = GuiResourcesD.TOOL_MODE64;
 		}
 
-		return imageManager.getImageIcon(res, border);
+		Image icon = imageManager.getImageIcon(res, border);
+		return border == null ? OlyGeoThemeD.makeWhiteBackgroundTransparent(icon) : icon;
 	}
 
 	/**
@@ -1800,15 +1812,41 @@ public class AppD extends App implements KeyEventDispatcher, AppDI {
 		return new GImageIconD(getModeIcon(mode));
 	}
 
+	/**
+	 * @return logical vector icon size in toolbar pixels
+	 */
+	public int getToolbarVectorIconSize() {
+		int pt = getFontSize();
+		if (pt <= 16) {
+			return 28;
+		}
+		if (pt <= 24) {
+			return 32;
+		}
+		return 36;
+	}
+
 	/***
 	 * returns an ImageIcon based on a given integer mode
 	 * @param mode mode
 	 * @return imageIcon
 	 */
 	public ScaledIcon getModeIcon(int mode) {
-		ScaledIcon icon;
+		return getModeIcon(mode, OlyGeoThemeD.INK_PRIMARY, getToolbarVectorIconSize());
+	}
 
-		Color border = Color.lightGray;
+	/**
+	 * Returns a vector or monochrome-tinted icon for the given toolbar mode.
+	 *
+	 * @param mode GeoGebra mode ID
+	 * @param ink foreground stroke color
+	 * @param logicalSize logical size in pixels
+	 * @return scaled mode icon
+	 */
+	public ScaledIcon getModeIcon(int mode, Color ink, int logicalSize) {
+		Color effectiveInk = ink != null ? ink : OlyGeoThemeD.INK_PRIMARY;
+		double ratio = imageManager.getPixelRatio();
+		int sizePx = logicalSize > 0 ? logicalSize : getToolbarVectorIconSize();
 
 		// macro
 		if (mode >= EuclidianConstants.MACRO_MODE_ID_OFFSET) {
@@ -1818,28 +1856,35 @@ public class AppD extends App implements KeyEventDispatcher, AppDI {
 				String iconName = macro.getIconFileName();
 				MyImageD img = getExternalImage(iconName);
 				if (img == null || img.isSVG()) {
-					// default icon
-					icon = imageManager.getResponsiveScaledIcon(
-							getToolIconImage(border), imageManager.getMaxIconSize());
-				} else {
-					// use image as icon
-					int size = imageManager.getMaxScaledIconSize();
-					icon = new ScaledIcon(
-							ImageManagerD.addBorder(
-									img.getImage().getScaledInstance(size, -1, Image.SCALE_SMOOTH), border, null),
-							imageManager.getPixelRatio());
+					return OlyGeoIconsD.createUiIcon(
+							OlyGeoIconsD.UiIcon.CUSTOM_TOOL, sizePx, ratio, effectiveInk);
 				}
+				int targetPx = (int) Math.round(sizePx * ratio);
+				return new ScaledIcon(
+						ImageManagerD.addBorder(
+								img.getImage().getScaledInstance(targetPx, -1, Image.SCALE_SMOOTH),
+								null,
+								null),
+						ratio);
 			} catch (Exception e) {
 				Log.debug("macro does not exist: ID = " + macroID);
 				return null;
 			}
-		} else {
-			// standard case
-			String modeText = EuclidianConstants.getModeTextSimple(mode);
-			// bugfix for Turkish locale added Locale.US
-			icon = getToolBarImage(modeText, border);
 		}
-		return icon;
+
+		ScaledIcon vectorIcon = OlyGeoIconsD.createModeIcon(mode, sizePx, ratio, effectiveInk);
+		if (vectorIcon != null) {
+			return vectorIcon;
+		}
+
+		// Legacy fallback for specialized 3D/CAS/Spreadsheet modes
+		String modeText = EuclidianConstants.getModeTextSimple(mode);
+		ScaledIcon fallback = getToolBarImage(modeText, null);
+		if (fallback != null && fallback.getImage() != null) {
+			Image tinted = OlyGeoThemeD.tintMonochromeFallback(fallback.getImage(), effectiveInk);
+			return scaleIcon(tinted, sizePx, ratio);
+		}
+		return fallback;
 	}
 
 	/**
@@ -2204,7 +2249,7 @@ public class AppD extends App implements KeyEventDispatcher, AppDI {
 		} else {
 			centerPanel = new JPanel(new BorderLayout());
 		}
-		centerPanel.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, SystemColor.controlShadow));
+		centerPanel.setBorder(BorderFactory.createEmptyBorder());
 		updateCenterPanel(true);
 
 		// full GUI => use layout manager, add other GUI elements as requested

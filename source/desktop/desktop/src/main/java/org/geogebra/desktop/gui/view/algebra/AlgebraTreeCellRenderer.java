@@ -16,9 +16,16 @@
 
 package org.geogebra.desktop.gui.view.algebra;
 
+import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Font;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.geom.Ellipse2D;
+import java.awt.image.BufferedImage;
+import java.util.HashMap;
+import java.util.Map;
 
 import javax.swing.BorderFactory;
 import javax.swing.JTree;
@@ -31,10 +38,10 @@ import org.geogebra.common.kernel.StringTemplate;
 import org.geogebra.common.kernel.geos.GeoElement;
 import org.geogebra.common.main.settings.AlgebraStyle;
 import org.geogebra.desktop.awt.GColorD;
+import org.geogebra.desktop.gui.theme.OlyGeoThemeD;
 import org.geogebra.desktop.main.AppD;
 import org.geogebra.desktop.main.ScaledIcon;
 import org.geogebra.desktop.util.GuiResourcesD;
-import org.geogebra.desktop.util.ImageManagerD;
 
 /**
  * Algebra view cell renderer
@@ -44,12 +51,14 @@ import org.geogebra.desktop.util.ImageManagerD;
 public class AlgebraTreeCellRenderer extends DefaultTreeCellRenderer {
 
 	private static final long serialVersionUID = 1L;
+	private static final int SWATCH_ICON_SIZE = 16;
 
 	protected AppD app;
 	protected final AlgebraTree view;
 	protected Kernel kernel;
 	private ScaledIcon iconShown;
 	private ScaledIcon iconHidden;
+	private final Map<Integer, ScaledIcon> swatchCache = new HashMap<>();
 
 	private ScaledIcon latexIcon;
 
@@ -59,29 +68,74 @@ public class AlgebraTreeCellRenderer extends DefaultTreeCellRenderer {
 	 */
 	public AlgebraTreeCellRenderer(AppD app, AlgebraTree view) {
 		setOpaque(true);
-		setBackgroundSelectionColor(Color.white);
+		setBackgroundSelectionColor(OlyGeoThemeD.SURFACE_SELECTION);
+		setBackgroundNonSelectionColor(OlyGeoThemeD.SURFACE_PAPER);
 		this.app = app;
 		this.kernel = app.getKernel();
 		update();
 		this.view = view;
 
-		this.setIconTextGap(8);
+		this.setIconTextGap(10);
 	}
 
 	/**
 	 * Update icons
 	 */
 	public void update() {
-		ImageManagerD imageManager = app.getImageManager();
-		iconShown = imageManager.getResponsiveScaledIcon(
-				imageManager.getImageIcon(GuiResourcesD.ALGEBRA_SHOWN), 16);
-		iconHidden = imageManager.getResponsiveScaledIcon(
-				imageManager.getImageIcon(GuiResourcesD.ALGEBRA_HIDDEN), 16);
+		swatchCache.clear();
+		double ratio = Math.max(1.0, app.getImageManager().getPixelRatio());
+		iconShown = createSwatchIcon(OlyGeoThemeD.INK_PRIMARY, true, ratio);
+		iconHidden = createSwatchIcon(new Color(0x9A, 0x9A, 0x9A), false, ratio);
 
 		setOpenIcon(app.getScaledIcon(GuiResourcesD.TREE_OPENED));
 		setClosedIcon(app.getScaledIcon(GuiResourcesD.TREE_CLOSED));
 
 		latexIcon = new ScaledIcon(this);
+	}
+
+	private ScaledIcon getSwatchIcon(GeoElement geo) {
+		Color color = GColorD.getAwtColor(geo.getAlgebraColor());
+		boolean visible = geo.isEuclidianVisible();
+		int key = (visible ? 1 : 0) | (color.getRGB() << 1);
+		ScaledIcon cached = swatchCache.get(key);
+		if (cached == null) {
+			double ratio = Math.max(1.0, app.getImageManager().getPixelRatio());
+			cached = createSwatchIcon(visible ? color : new Color(0x9A, 0x9A, 0x9A), visible, ratio);
+			swatchCache.put(key, cached);
+		}
+		return cached;
+	}
+
+	private static ScaledIcon createSwatchIcon(Color color, boolean filled, double ratio) {
+		int pxSize = (int) Math.round(SWATCH_ICON_SIZE * ratio);
+		BufferedImage image = new BufferedImage(pxSize, pxSize, BufferedImage.TYPE_INT_ARGB);
+		Graphics2D g2 = image.createGraphics();
+		try {
+			g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+			g2.setRenderingHint(
+					RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+			g2.scale(ratio, ratio);
+
+			double d = 10.0;
+			double offset = (SWATCH_ICON_SIZE - d) / 2.0;
+			Ellipse2D.Double circle = new Ellipse2D.Double(offset, offset, d, d);
+			if (filled) {
+				g2.setColor(color);
+				g2.fill(circle);
+				g2.setColor(new Color(0, 0, 0, 45));
+				g2.setStroke(new BasicStroke(1f));
+				g2.draw(circle);
+			} else {
+				g2.setColor(OlyGeoThemeD.SURFACE_PAPER);
+				g2.fill(circle);
+				g2.setColor(color);
+				g2.setStroke(new BasicStroke(1.5f));
+				g2.draw(circle);
+			}
+		} finally {
+			g2.dispose();
+		}
+		return new ScaledIcon(image, ratio);
 	}
 
 	/**
@@ -115,17 +169,12 @@ public class AlgebraTreeCellRenderer extends DefaultTreeCellRenderer {
 			setText(text);
 
 			if (geo.doHighlighting()) {
-				setBackground(AppD.COLOR_SELECTION);
+				setBackground(OlyGeoThemeD.SURFACE_SELECTION);
 			} else {
 				setBackground(getBackgroundNonSelectionColor());
 			}
 
-			// ICONS
-			if (geo.isEuclidianVisible()) {
-				setIcon(getIconShown());
-			} else {
-				setIcon(getIconHidden());
-			}
+			setIcon(getSwatchIcon(geo));
 
 			// if enabled, render with LaTeX
 			AlgebraStyle algebraStyle = app.getAlgebraStyle();
@@ -152,12 +201,7 @@ public class AlgebraTreeCellRenderer extends DefaultTreeCellRenderer {
 				}
 			}
 
-			// sometimes objects do not identify themselves as GeoElement for a
-			// second,
-			// causing the else-part to give them a border (because they have no
-			// children)
-			// we have to remove this border to prevent an unnecessary indent
-			setBorder(null);
+			setBorder(BorderFactory.createEmptyBorder(4, 6, 4, 8));
 		} else { // no GeoElement
 			DefaultMutableTreeNode node = (DefaultMutableTreeNode) value;
 			// has children, display icon to expand / collapse the node
@@ -168,7 +212,7 @@ public class AlgebraTreeCellRenderer extends DefaultTreeCellRenderer {
 					setIcon(getClosedIcon());
 				}
 
-				setBorder(null);
+				setBorder(BorderFactory.createEmptyBorder(5, 4, 5, 8));
 			}
 
 			// no children, display no icon
@@ -176,11 +220,11 @@ public class AlgebraTreeCellRenderer extends DefaultTreeCellRenderer {
 				// align all elements, therefore add the space the icon would
 				// normally take as a padding
 				setBorder(BorderFactory.createEmptyBorder(
-						0, getOpenIcon().getIconWidth() + getIconTextGap(), 0, 0));
+						5, getOpenIcon().getIconWidth() + getIconTextGap() + 4, 5, 8));
 				setIcon(null);
 			}
 
-			setForeground(Color.black);
+			setForeground(OlyGeoThemeD.INK_PRIMARY);
 			setBackground(getBackgroundNonSelectionColor());
 
 			String str = (view.getTreeMode() == SortMode.LAYER)

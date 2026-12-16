@@ -115,6 +115,9 @@ cat > "$STAGING_DIR/launch4j.xml" <<'XML'
     <jre>
         <path>jre</path>
         <requires64Bit>true</requires64Bit>
+        <opt>-Dsun.java2d.d3d=true</opt>
+        <opt>-XX:+UseG1GC</opt>
+        <opt>-XX:MaxGCPauseMillis=10</opt>
         <opt>--add-exports=java.base/java.lang=ALL-UNNAMED</opt>
         <opt>--add-exports=java.desktop/sun.awt=ALL-UNNAMED</opt>
         <opt>--add-exports=java.desktop/sun.java2d=ALL-UNNAMED</opt>

@@ -26,6 +26,7 @@ import javax.swing.UIManager;
 import javax.swing.event.MenuEvent;
 import javax.swing.event.MenuListener;
 
+import org.geogebra.desktop.gui.theme.OlyGeoThemeD;
 import org.geogebra.desktop.main.AppD;
 import org.geogebra.desktop.main.LocalizationD;
 
@@ -123,7 +124,8 @@ abstract class BaseMenu extends JMenu implements MenuListener {
 
 		if (getItemCount() == 0) {
 			// UIManager.put("Menu.acceleratorFont", app.getPlainFont());
-			UIManager.put("MenuItem.acceleratorFont", app.getPlainFont());
+			UIManager.put("MenuItem.acceleratorFont",
+					OlyGeoThemeD.deriveUiFont(app.getPlainFont(), false));
 			initialized = true;
 			initActions();
 			initItems();

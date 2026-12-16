@@ -34,6 +34,7 @@ import org.geogebra.common.kernel.cas.AlgoDependentCasCell;
 import org.geogebra.common.kernel.geos.GProperty;
 import org.geogebra.common.kernel.geos.GeoElement;
 import org.geogebra.common.util.debug.Log;
+import org.geogebra.desktop.gui.theme.OlyGeoThemeD;
 import org.geogebra.desktop.main.AppD;
 
 /**
@@ -100,8 +101,9 @@ public class AlgebraTree extends JTree {
 		addMouseListener(algebraController);
 		addMouseMotionListener(algebraController);
 
-		// add small border
-		setBorder(BorderFactory.createEmptyBorder(2, 2, 2, 0));
+		// add spacious padding & warm editorial paper background
+		setBackground(OlyGeoThemeD.SURFACE_PAPER);
+		setBorder(BorderFactory.createEmptyBorder(6, 8, 6, 8));
 
 		// initializes the tree model
 		model = new DefaultTreeModel(null);
@@ -113,8 +115,7 @@ public class AlgebraTree extends JTree {
 
 		// tree's options
 		setRootVisible(false);
-		// show lines from parent to children
-		putClientProperty("JTree.lineStyle", "Angled");
+		putClientProperty("JTree.lineStyle", "None");
 		setInvokesStopCellEditing(true);
 		setScrollsOnExpand(true);
 		setRowHeight(-1); // to enable flexible height of cells

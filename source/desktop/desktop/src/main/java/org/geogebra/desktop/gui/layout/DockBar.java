@@ -17,21 +17,21 @@
 package org.geogebra.desktop.gui.layout;
 
 import java.awt.BorderLayout;
-import java.awt.Color;
+import java.awt.Cursor;
 import java.awt.Dimension;
-import java.awt.SystemColor;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 
 import javax.swing.BorderFactory;
-import javax.swing.ImageIcon;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.SwingConstants;
 
 import org.geogebra.common.gui.SetLabels;
+import org.geogebra.desktop.gui.theme.OlyGeoIconsD;
+import org.geogebra.desktop.gui.theme.OlyGeoThemeD;
 import org.geogebra.desktop.main.AppD;
 import org.geogebra.desktop.main.DockBarInterface;
-import org.geogebra.desktop.util.GuiResourcesD;
 
 /**
  * Toolbar to hold launching buttons for minimized views.
@@ -73,10 +73,7 @@ public class DockBar extends JPanel implements SetLabels, DockBarInterface {
 
 		// buildButtonPanel();
 		buildSlimSidebarPanel();
-		slimSidebarPanel.setBorder(
-				BorderFactory.createMatteBorder(1, 1, 0, 0, SystemColor.controlShadow));
-		// buttonPanel.setBorder(BorderFactory.createMatteBorder(1, 1, 0, 1,
-		// SystemColor.controlShadow));
+		slimSidebarPanel.setBorder(OlyGeoThemeD.createSubtleLineBorder(0, 1, 0, 0));
 
 		registerListeners();
 		setLayout(new BorderLayout());
@@ -105,13 +102,20 @@ public class DockBar extends JPanel implements SetLabels, DockBarInterface {
 
 		if (slimSidebarPanel == null) {
 			slimSidebarPanel = new JPanel(new BorderLayout(0, 0));
+			slimSidebarPanel.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 
-			lblIcon = new JLabel(app.getScaledIcon(GuiResourcesD.DOCKBAR_TRIANGLE_LEFT));
-			lblIcon.setPreferredSize(new Dimension(10, 0));
+			lblIcon = new JLabel(
+					OlyGeoIconsD.createUiIcon(
+							OlyGeoIconsD.UiIcon.CHEVRON_LEFT,
+							12,
+							app.getImageManager().getPixelRatio(),
+							OlyGeoThemeD.INK_MUTED),
+					SwingConstants.CENTER);
+			lblIcon.setPreferredSize(new Dimension(18, 0));
 
 			slimSidebarPanel.add(lblIcon, BorderLayout.CENTER);
 
-			slimSidebarPanel.setBackground(null);
+			slimSidebarPanel.setBackground(OlyGeoThemeD.SURFACE_RAIL);
 		}
 
 		return slimSidebarPanel;
@@ -124,12 +128,11 @@ public class DockBar extends JPanel implements SetLabels, DockBarInterface {
 	 *            right if true, left if false
 	 */
 	public void setSidebarTriangle(boolean popupIsVisible) {
-
-		if (popupIsVisible ^ !isEastOrientation()) {
-			lblIcon.setIcon(new ImageIcon(app.getImage(GuiResourcesD.DOCKBAR_TRIANGLE_RIGHT)));
-		} else {
-			lblIcon.setIcon(new ImageIcon(app.getImage(GuiResourcesD.DOCKBAR_TRIANGLE_LEFT)));
-		}
+		OlyGeoIconsD.UiIcon iconKind = (popupIsVisible ^ !isEastOrientation())
+				? OlyGeoIconsD.UiIcon.CHEVRON_RIGHT
+				: OlyGeoIconsD.UiIcon.CHEVRON_LEFT;
+		lblIcon.setIcon(OlyGeoIconsD.createUiIcon(
+				iconKind, 12, app.getImageManager().getPixelRatio(), OlyGeoThemeD.INK_MUTED));
 
 		slimSidebarPanel.repaint();
 	}
@@ -233,7 +236,7 @@ public class DockBar extends JPanel implements SetLabels, DockBarInterface {
 		@Override
 		public void mouseEntered(MouseEvent e) {
 			if (e.getSource() == slimSidebarPanel) {
-				slimSidebarPanel.setBackground(Color.LIGHT_GRAY);
+				slimSidebarPanel.setBackground(OlyGeoThemeD.SURFACE_HOVER);
 				setSideBarHasMouse(true);
 			}
 		}
@@ -241,7 +244,7 @@ public class DockBar extends JPanel implements SetLabels, DockBarInterface {
 		@Override
 		public void mouseExited(MouseEvent e) {
 			if (e.getSource() == slimSidebarPanel) {
-				slimSidebarPanel.setBackground(null);
+				slimSidebarPanel.setBackground(OlyGeoThemeD.SURFACE_SUBTLE);
 				setSideBarHasMouse(false);
 			}
 		}

@@ -37,7 +37,7 @@ public class AnimationManager implements GTimerListener {
 	/** animation time */
 	public static final int STANDARD_ANIMATION_TIME = 10; // secs
 	/** max frames per second */
-	public static final int MAX_ANIMATION_FRAME_RATE = 30; // frames per second
+	public static final int MAX_ANIMATION_FRAME_RATE = 60; // frames per second
 	/** min frames per second */
 	public static final int MIN_ANIMATION_FRAME_RATE = 6; // frames per second
 	/** kernel */

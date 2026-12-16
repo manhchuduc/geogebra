@@ -48,6 +48,7 @@ import org.geogebra.common.util.AsyncOperation;
 import org.geogebra.common.util.StringUtil;
 import org.geogebra.desktop.gui.GuiManagerD;
 import org.geogebra.desktop.gui.inputfield.AutoCompleteTextFieldD;
+import org.geogebra.desktop.gui.theme.OlyGeoThemeD;
 import org.geogebra.desktop.gui.view.algebra.InputPanelD;
 import org.geogebra.desktop.gui.virtualkeyboard.VirtualKeyboardD;
 import org.geogebra.desktop.main.AppD;
@@ -313,21 +314,30 @@ public class InputDialogD extends InputDialog
 		btProperties = new JButton();
 		btProperties.setActionCommand("OpenProperties");
 		btProperties.addActionListener(this);
+		OlyGeoThemeD.styleSecondaryButton(btProperties);
 		btOK = new JButton();
 		btOK.setActionCommand("OK");
 		btOK.addActionListener(this);
+		OlyGeoThemeD.stylePrimaryButton(btOK);
 		btCancel = new JButton();
 		btCancel.setActionCommand("Cancel");
 		btCancel.addActionListener(this);
+		OlyGeoThemeD.styleSecondaryButton(btCancel);
 		btApply = new JButton();
 		btApply.setActionCommand("Apply");
 		btApply.addActionListener(this);
+		OlyGeoThemeD.styleSecondaryButton(btApply);
 
 		// create button panels
-		btPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-		btPanel2 = new JPanel(new FlowLayout(FlowLayout.LEFT));
-		errorPanel = new JPanel(new BorderLayout(5, 5));
-		buttonsPanel = new JPanel(new BorderLayout(5, 5));
+		btPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+		btPanel.setOpaque(false);
+		btPanel2 = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+		btPanel2.setOpaque(false);
+		errorPanel = new JPanel(new BorderLayout(5, 8));
+		errorPanel.setOpaque(false);
+		buttonsPanel = new JPanel(new BorderLayout(8, 8));
+		buttonsPanel.setOpaque(false);
+		buttonsPanel.setBorder(BorderFactory.createEmptyBorder(8, 0, 0, 0));
 		buttonsPanel.add(btPanel2, loc.borderWest()); // used for Help or
 		buttonsPanel.add(btPanel, loc.borderEast());
 
@@ -342,15 +352,21 @@ public class InputDialogD extends InputDialog
 		// panel on bottom. The center panel holds the inputPanel, which is
 		// added later.
 		// =====================================================================
-		optionPane = new JPanel(new BorderLayout(5, 5));
+		optionPane = new JPanel(new BorderLayout(8, 10));
+		optionPane.setBackground(OlyGeoThemeD.SURFACE_PAPER);
 		msgLabel = new JLabel(message);
+		msgLabel.setFont(OlyGeoThemeD.deriveUiFont(app.getPlainFont(), false));
+		msgLabel.setForeground(OlyGeoThemeD.INK_TEXT);
 		errorPanel.add(msgLabel, BorderLayout.NORTH);
 		optionPane.add(errorPanel, BorderLayout.NORTH);
 		optionPane.add(buttonsPanel, BorderLayout.SOUTH);
-		optionPane.setBorder(BorderFactory.createEmptyBorder(5, 5, 5, 5));
+		optionPane.setBorder(BorderFactory.createEmptyBorder(14, 18, 14, 18));
 
 		// add optionPane to the dialog
 		wrappedDialog.setContentPane(optionPane);
+		if (wrappedDialog.getRootPane() != null) {
+			wrappedDialog.getRootPane().setDefaultButton(btOK);
+		}
 		setLabels(title);
 	}
 

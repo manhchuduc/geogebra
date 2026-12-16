@@ -16,16 +16,28 @@
 
 package org.geogebra.desktop.euclidian;
 
+import java.awt.AWTEvent;
 import java.awt.Component;
+import java.awt.EventQueue;
+import java.awt.Toolkit;
 import java.awt.event.ComponentEvent;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseWheelEvent;
+import java.util.Collections;
+import java.util.List;
 
 import javax.swing.ToolTipManager;
 
+import org.geogebra.common.euclidian.EuclidianConstants;
 import org.geogebra.common.euclidian.EuclidianController;
+import org.geogebra.common.euclidian.MoveMode;
 import org.geogebra.common.euclidian.event.AbstractEvent;
 import org.geogebra.common.kernel.Kernel;
+import org.geogebra.common.kernel.geos.GeoElement;
+import org.geogebra.common.kernel.kernelND.GeoConicND;
+import org.geogebra.common.kernel.kernelND.GeoLineND;
+import org.geogebra.common.kernel.kernelND.GeoPointND;
+import org.geogebra.common.kernel.kernelND.GeoSegmentND;
 import org.geogebra.desktop.euclidian.event.MouseEventD;
 import org.geogebra.desktop.main.AppD;
 
@@ -39,6 +51,8 @@ public class EuclidianControllerD extends EuclidianController
 
 	private int moveCounter = 0;
 	private int defaultInitialDelay;
+	private boolean olyGeoPointerDown;
+	private boolean olyGeoDragging;
 
 	/***********************************************
 	 * Creates new EuclidianController
@@ -59,6 +73,52 @@ public class EuclidianControllerD extends EuclidianController
 		return (AppD) app;
 	}
 
+	boolean isOlyGeoDragging() {
+		return olyGeoDragging
+				|| (olyGeoPointerDown && moveMode != MoveMode.NONE)
+				|| isDragging();
+	}
+
+	boolean isOlyGeoViewPanning() {
+		return olyGeoDragging && (moveMode == MoveMode.VIEW
+				|| mode == EuclidianConstants.MODE_TRANSLATE_VIEW);
+	}
+
+	private boolean hasPendingNewerMouseEvent(MouseEvent current) {
+		if (mode == EuclidianConstants.MODE_PEN
+				|| mode == EuclidianConstants.MODE_FREEHAND_SHAPE
+				|| mode == EuclidianConstants.MODE_FREEHAND_FUNCTION) {
+			return false;
+		}
+		EventQueue queue = Toolkit.getDefaultToolkit().getSystemEventQueue();
+		AWTEvent next = queue.peekEvent(current.getID());
+		if (next instanceof MouseEvent nextMouse) {
+			return nextMouse.getSource() == current.getSource()
+					&& nextMouse.getModifiersEx() == current.getModifiersEx();
+		}
+		return false;
+	}
+
+	List<GeoPointND> getOlyGeoSelectedPoints() {
+		return Collections.unmodifiableList(getSelectedPointList());
+	}
+
+	List<GeoLineND> getOlyGeoSelectedLines() {
+		return Collections.unmodifiableList(getSelectedLineList());
+	}
+
+	List<GeoSegmentND> getOlyGeoSelectedSegments() {
+		return Collections.unmodifiableList(getSelectedSegmentList());
+	}
+
+	List<GeoConicND> getOlyGeoSelectedConics() {
+		return Collections.unmodifiableList(getSelectedConicNDList());
+	}
+
+	List<GeoElement> getOlyGeoSelectedGeos() {
+		return Collections.unmodifiableList(getSelectedGeoList());
+	}
+
 	@Override
 	public void mouseClicked(MouseEvent e) {
 		// let mousePressed and mouseReleased take care of this
@@ -66,27 +126,52 @@ public class EuclidianControllerD extends EuclidianController
 
 	@Override
 	public void mousePressed(MouseEvent e) {
+		olyGeoPointerDown = true;
+		olyGeoDragging = false;
+		if (getView() instanceof EuclidianViewD viewD) {
+			viewD.getSmoothCamera().stop();
+		}
 		AbstractEvent event = MouseEventD.wrapEvent(e);
 		closePopups(event.getX(), event.getY(), null);
 		wrapMousePressed(event);
-		if (!app.isRightClick(event)) {
+		boolean rightClick = app.isRightClick(event) || e.isPopupTrigger();
+		if (!rightClick) {
 			prepareModeForFreehand();
 		}
 		moveCounter = 0;
 		event.release();
+		if (getView() instanceof EuclidianViewD viewD) {
+			if (rightClick) {
+				viewD.getCanvasFeedback().clearHoverImmediate();
+				viewD.setToolTipText(null);
+			} else {
+				viewD.getCanvasFeedback().onPointerPressed(e.getX(), e.getY());
+			}
+		}
 	}
 
 	@Override
 	public void mouseDragged(MouseEvent e) {
+		olyGeoPointerDown = true;
+		olyGeoDragging = true;
+		if (hasPendingNewerMouseEvent(e)) {
+			return;
+		}
 		AbstractEvent event = MouseEventD.wrapEvent(e);
 		// no capture in desktop
 		wrapMouseDragged(event, true);
 		moveCounter++;
 		event.release();
+		if (getView() instanceof EuclidianViewD viewD) {
+			viewD.getCanvasFeedback().onPointerDragged(e.getX(), e.getY());
+		}
 	}
 
 	@Override
 	public void mouseReleased(MouseEvent e) {
+		boolean wasPanning = isOlyGeoViewPanning();
+		olyGeoPointerDown = false;
+		olyGeoDragging = false;
 		AbstractEvent event = MouseEventD.wrapEvent(e);
 		if (moveCounter < 2) {
 			this.resetModeAfterFreehand();
@@ -94,13 +179,37 @@ public class EuclidianControllerD extends EuclidianController
 		wrapMouseReleased(event);
 		this.resetModeAfterFreehand();
 		event.release();
+		if (getView() instanceof EuclidianViewD viewD) {
+			if (wasPanning) {
+				viewD.invalidateBackground();
+				viewD.repaint();
+			}
+			boolean allowRipple = !e.isPopupTrigger()
+					&& e.getButton() == MouseEvent.BUTTON1
+					&& moveCounter < 3;
+			viewD.getCanvasFeedback().onPointerReleased(e.getX(), e.getY(), allowRipple);
+		}
 	}
 
 	@Override
 	public void mouseMoved(MouseEvent e) {
+		olyGeoPointerDown = false;
+		olyGeoDragging = false;
+		if (hasPendingNewerMouseEvent(e)) {
+			return;
+		}
 		AbstractEvent event = MouseEventD.wrapEvent(e);
 		wrapMouseMoved(event);
 		event.release();
+		if (getView() instanceof EuclidianViewD viewD) {
+			OlyGeoCanvasFeedbackD feedback = viewD.getCanvasFeedback();
+			feedback.onPointerMoved(e.getX(), e.getY());
+			if (feedback.hasPointSnap() && viewD.getPreviewDrawable() != null) {
+				viewD.getPreviewDrawable().updateMousePos(
+						feedback.getSnapXRW(), feedback.getSnapYRW());
+				viewD.getJPanel().repaint();
+			}
+		}
 	}
 
 	@Override
@@ -113,6 +222,9 @@ public class EuclidianControllerD extends EuclidianController
 		AbstractEvent event = MouseEventD.wrapEvent(e);
 		wrapMouseExited(event);
 		event.release();
+		if (getView() instanceof EuclidianViewD viewD) {
+			viewD.getCanvasFeedback().onPointerExited();
+		}
 	}
 
 	/*
@@ -193,6 +305,23 @@ public class EuclidianControllerD extends EuclidianController
 	 */
 	@Override
 	public void mouseWheelMoved(MouseWheelEvent e) {
+		if (!isTextfieldHasFocus()
+				&& getView() instanceof EuclidianViewD viewD
+				&& viewD.getOpenedComboBox() == null
+				&& allowMouseWheel(e.isShiftDown() || e.isMetaDown())
+				&& viewD.isZoomable()
+				&& viewD.isShowing()) {
+			double rawRotation = e.getPreciseWheelRotation();
+			boolean preciseDevice = Math.abs(rawRotation) < 0.85;
+			double rotation = Math.max(-4.0, Math.min(4.0, rawRotation));
+			if (rotation != 0.0) {
+				double factor = Math.exp(-rotation * (e.isAltDown() ? 0.24 : 0.16));
+				viewD.getSmoothCamera().addWheelZoom(
+						e.getX(), e.getY(), factor, preciseDevice);
+				app.setUnsaved();
+			}
+			return;
+		}
 		wrapMouseWheelMoved(
 				e.getX(),
 				e.getY(),

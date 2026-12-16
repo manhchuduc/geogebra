@@ -57,11 +57,13 @@ import org.geogebra.common.euclidian.EuclidianController;
 import org.geogebra.common.euclidian.EuclidianCursor;
 import org.geogebra.common.euclidian.EuclidianStyleBar;
 import org.geogebra.common.euclidian.EuclidianView;
+import org.geogebra.common.euclidian.Previewable;
 import org.geogebra.common.euclidian.ScreenReaderAdapter;
 import org.geogebra.common.euclidian.SymbolicEditor;
 import org.geogebra.common.euclidian.TextRendererSettings;
 import org.geogebra.common.kernel.Construction;
 import org.geogebra.common.kernel.EVProperty;
+import org.geogebra.common.kernel.geos.GeoElement;
 import org.geogebra.common.main.App.ExportType;
 import org.geogebra.common.main.Localization;
 import org.geogebra.common.main.settings.EuclidianSettings;
@@ -109,6 +111,8 @@ public class EuclidianViewD extends EuclidianView implements EuclidianViewInterf
 	private boolean printScaleString;
 	private final ScreenReaderAdapter screenReader = new ScreenReaderAdapterD();
 	private final Map<ImageResourceD, Cursor> customCursors = new HashMap<>();
+	private OlyGeoSmoothCameraD smoothCamera;
+	private OlyGeoCanvasFeedbackD canvasFeedback;
 
 	// set EuclidianView no - 2 for 2nd EulidianView, 1 for 1st EuclidianView
 	// and Applet
@@ -183,6 +187,91 @@ public class EuclidianViewD extends EuclidianView implements EuclidianViewInterf
 			settingsChanged(es);
 			es.addListener(this);
 		}
+	}
+
+	OlyGeoSmoothCameraD getSmoothCamera() {
+		if (smoothCamera == null) {
+			smoothCamera = new OlyGeoSmoothCameraD(this);
+		}
+		return smoothCamera;
+	}
+
+	OlyGeoCanvasFeedbackD getCanvasFeedback() {
+		if (canvasFeedback == null) {
+			canvasFeedback = new OlyGeoCanvasFeedbackD(this);
+		}
+		return canvasFeedback;
+	}
+
+	@Override
+	protected void drawPreviewDrawable(GGraphics2D g2) {
+		if (getApplication().isExporting() || !(g2 instanceof GGraphics2DD)) {
+			super.drawPreviewDrawable(g2);
+			return;
+		}
+		Graphics2D awt = GGraphics2DD.getAwtGraphics(g2);
+		OlyGeoCanvasFeedbackD feedback = getCanvasFeedback();
+		feedback.paintUnderPreview(awt);
+		Previewable preview = getPreviewDrawable();
+		if (preview != null) {
+			Graphics2D cloned = (Graphics2D) awt.create();
+			try {
+				preview.drawPreview(new OlyGeoPreviewGraphics2DD(
+						cloned,
+						feedback.resolveActivePreviewBaseColor(),
+						feedback.getPreviewOpacity()));
+			} finally {
+				cloned.dispose();
+			}
+		}
+		feedback.paintExtraPreviews(awt);
+		feedback.paintOverPreview(awt);
+	}
+
+	@Override
+	public void zoom(double px, double py, double zoomFactor, int steps, boolean storeUndo) {
+		if (!isZoomable()) {
+			return;
+		}
+		if (steps > 0 && isShowing() && !getApplication().isExporting()) {
+			getSmoothCamera().animateZoomAt(px, py, zoomFactor, storeUndo);
+			return;
+		}
+		super.zoom(px, py, zoomFactor, steps, storeUndo);
+	}
+
+	@Override
+	public void setStandardView(boolean storeUndo) {
+		if (!isZoomable()) {
+			return;
+		}
+		if (isShowing() && !getApplication().isExporting()) {
+			getSmoothCamera().animateToStandardView(storeUndo);
+			return;
+		}
+		super.setStandardView(storeUndo);
+	}
+
+	@Override
+	protected void animateMove(double destX, double destY, boolean storeUndo) {
+		if (isShowing() && !getApplication().isExporting()) {
+			getSmoothCamera().animatePanTo(destX, destY, storeUndo);
+			return;
+		}
+		super.animateMove(destX, destY, storeUndo);
+	}
+
+	@Override
+	protected boolean animateRealWorldCoordSystem(
+			double xmin, double xmax, double ymin, double ymax, int steps, boolean storeUndo) {
+		if (!isZoomable()) {
+			return true;
+		}
+		if (steps > 0 && isShowing() && !getApplication().isExporting()) {
+			getSmoothCamera().animateToBounds(xmin, xmax, ymin, ymax, storeUndo);
+			return true;
+		}
+		return false;
 	}
 
 	@Override
@@ -525,8 +614,31 @@ public class EuclidianViewD extends EuclidianView implements EuclidianViewInterf
 
 	@Override
 	public void repaint() {
-		this.updateBackgroundIfNecessary();
 		evjpanel.repaint();
+	}
+
+	@Override
+	public void paintTheBackground(GGraphics2D g2) {
+		if (!getApplication().isExporting()
+				&& !isTraceDrawn()
+				&& !hasBackgroundImages()
+				&& isDirectBackgroundMotionActive()) {
+			if (!isTransparent()) {
+				clearBackground(g2);
+			}
+			drawBackground(g2);
+			return;
+		}
+		this.updateBackgroundIfNecessary();
+		super.paintTheBackground(g2);
+	}
+
+	private boolean isDirectBackgroundMotionActive() {
+		if (smoothCamera != null && smoothCamera.isAnimating()) {
+			return true;
+		}
+		return getEuclidianController() instanceof EuclidianControllerD ec
+				&& ec.isOlyGeoViewPanning();
 	}
 
 	@Override
@@ -550,6 +662,7 @@ public class EuclidianViewD extends EuclidianView implements EuclidianViewInterf
 
 	@Override
 	public void drawTrace(Drawable drawable) {
+		this.updateBackgroundIfNecessary();
 		// SpotBugs assumes any method can reset bgGraphics to null => keep local copy
 		GGraphics2D graphics = bgGraphics;
 		if (graphics != null) {
@@ -754,6 +867,10 @@ public class EuclidianViewD extends EuclidianView implements EuclidianViewInterf
 	// @Override
 	@Override
 	public void setToolTipText(String plainText) {
+		if (canvasFeedback != null && canvasFeedback.isShowingHint() && plainText != null) {
+			evjpanel.setToolTipText(null);
+			return;
+		}
 		if ((tooltipsInThisView == EuclidianStyleConstants.TOOLTIPS_ON)
 				|| (tooltipsInThisView == EuclidianStyleConstants.TOOLTIPS_AUTOMATIC)) {
 			evjpanel.setToolTipText(plainText);
@@ -829,8 +946,36 @@ public class EuclidianViewD extends EuclidianView implements EuclidianViewInterf
 		resetLists();
 		removeTextField();
 		updateBackgroundImage(); // clear traces and images
+		if (canvasFeedback != null) {
+			canvasFeedback.clearHoverImmediate();
+		}
+		setToolTipText(null);
 		// We call this on file loading, so we don't want to mess up the
 		// settings we have just loaded using initView
+	}
+
+	@Override
+	public void remove(GeoElement geo) {
+		super.remove(geo);
+		if (canvasFeedback != null) {
+			canvasFeedback.onGeoRemoved(geo);
+		}
+	}
+
+	@Override
+	public void update(GeoElement geo) {
+		super.update(geo);
+		if (canvasFeedback != null) {
+			canvasFeedback.onGeoUpdated(geo);
+		}
+	}
+
+	@Override
+	public void rename(GeoElement geo) {
+		super.rename(geo);
+		if (canvasFeedback != null) {
+			canvasFeedback.onGeoRenamed(geo);
+		}
 	}
 
 	@Override
@@ -854,6 +999,12 @@ public class EuclidianViewD extends EuclidianView implements EuclidianViewInterf
 	protected final void setStyleBarMode(int mode) {
 		if (hasStyleBar()) {
 			getStyleBar().setMode(mode);
+		}
+		if (evjpanel != null && evjpanel.getParent() instanceof OlyGeoCanvasHudD hud) {
+			hud.syncModeState();
+		}
+		if (canvasFeedback != null) {
+			canvasFeedback.onModeChanged();
 		}
 	}
 
