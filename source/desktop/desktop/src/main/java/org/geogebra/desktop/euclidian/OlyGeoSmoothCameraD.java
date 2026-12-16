@@ -127,6 +127,7 @@ final class OlyGeoSmoothCameraD {
 			return;
 		}
 		view.getCanvasFeedback().clearHoverImmediate();
+		boolean startedFromIdle = mode != MotionMode.WHEEL_ZOOM;
 		if (mode == MotionMode.WHEEL_ZOOM) {
 			if (Math.hypot(screenX - anchorScreenX, screenY - anchorScreenY) > 1.0) {
 				anchorScreenX = screenX;
@@ -161,7 +162,11 @@ final class OlyGeoSmoothCameraD {
 					false);
 			return;
 		}
-		OlyGeoFrameClockD.getInstance().register(frameListener);
+		OlyGeoFrameClockD clock = OlyGeoFrameClockD.getInstance();
+		clock.register(frameListener);
+		if (startedFromIdle) {
+			clock.requestImmediateFrame();
+		}
 	}
 
 	void animateZoomAroundCenter(double factor) {
@@ -427,10 +432,6 @@ final class OlyGeoSmoothCameraD {
 
 	private void applyCoordSystem(double xZero, double yZero, double xScale, double yScale) {
 		view.setCoordSystem(xZero, yZero, xScale, yScale);
-		EuclidianController controller = view.getEuclidianController();
-		if (controller != null) {
-			controller.notifyCoordSystemListeners();
-		}
 	}
 
 	private void finishImmediately(
@@ -440,9 +441,8 @@ final class OlyGeoSmoothCameraD {
 		EuclidianController controller = view.getEuclidianController();
 		if (controller != null) {
 			controller.notifyZoomerStopped();
-			controller.notifyCoordSystemListeners();
 		}
-		view.invalidateBackground();
+		view.scheduleBackgroundCacheRebuild();
 		view.repaint();
 		if (storeUndo) {
 			view.getApplication().storeUndoInfo();

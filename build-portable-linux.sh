@@ -63,7 +63,9 @@ jpackage \
     --java-options "--add-exports=java.base/java.lang=ALL-UNNAMED" \
     --java-options "--add-exports=java.desktop/sun.awt=ALL-UNNAMED" \
     --java-options "--add-exports=java.desktop/sun.java2d=ALL-UNNAMED" \
-    --java-options "--enable-native-access=ALL-UNNAMED"
+    --java-options "--enable-native-access=ALL-UNNAMED" \
+    --java-options "-XX:+UseG1GC" \
+    --java-options "-XX:MaxGCPauseMillis=10"
 
 APP_IMAGE_PATH="$STAGING_DIR/$APP_IMAGE_NAME"
 if [[ ! -x "$APP_IMAGE_PATH/bin/$APP_IMAGE_NAME" ]]; then

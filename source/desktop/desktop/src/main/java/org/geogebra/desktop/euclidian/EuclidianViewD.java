@@ -45,6 +45,7 @@ import java.util.Map;
 
 import javax.swing.Box;
 import javax.swing.JPanel;
+import javax.swing.Timer;
 import javax.swing.border.Border;
 
 import org.geogebra.common.awt.GBufferedImage;
@@ -104,6 +105,8 @@ public class EuclidianViewD extends EuclidianView implements EuclidianViewInterf
 	/** Java component for this view */
 	protected EuclidianViewJPanelD evjpanel;
 
+	private static final int BG_CACHE_REBUILD_DELAY_MS = 180;
+
 	private double pixelRatio = 1;
 	// temp image
 	private final GGraphics2D g2Dtemp =
@@ -113,6 +116,8 @@ public class EuclidianViewD extends EuclidianView implements EuclidianViewInterf
 	private final Map<ImageResourceD, Cursor> customCursors = new HashMap<>();
 	private OlyGeoSmoothCameraD smoothCamera;
 	private OlyGeoCanvasFeedbackD canvasFeedback;
+	private long bgMotionCooldownUntilNanos;
+	private Timer bgCacheRebuildTimer;
 
 	// set EuclidianView no - 2 for 2nd EulidianView, 1 for 1st EuclidianView
 	// and Applet
@@ -634,11 +639,29 @@ public class EuclidianViewD extends EuclidianView implements EuclidianViewInterf
 	}
 
 	private boolean isDirectBackgroundMotionActive() {
-		if (smoothCamera != null && smoothCamera.isAnimating()) {
+		if ((smoothCamera != null && smoothCamera.isAnimating())
+				|| System.nanoTime() < bgMotionCooldownUntilNanos) {
 			return true;
 		}
 		return getEuclidianController() instanceof EuclidianControllerD ec
 				&& ec.isOlyGeoViewPanning();
+	}
+
+	void scheduleBackgroundCacheRebuild() {
+		bgMotionCooldownUntilNanos = System.nanoTime() + BG_CACHE_REBUILD_DELAY_MS * 1_000_000L;
+		if (!isShowing() || getApplication().isExporting()) {
+			return;
+		}
+		if (bgCacheRebuildTimer == null) {
+			bgCacheRebuildTimer = new Timer(BG_CACHE_REBUILD_DELAY_MS + 10, e -> {
+				if (!isDirectBackgroundMotionActive()) {
+					invalidateBackground();
+					repaint();
+				}
+			});
+			bgCacheRebuildTimer.setRepeats(false);
+		}
+		bgCacheRebuildTimer.restart();
 	}
 
 	@Override
@@ -947,11 +970,20 @@ public class EuclidianViewD extends EuclidianView implements EuclidianViewInterf
 		removeTextField();
 		updateBackgroundImage(); // clear traces and images
 		if (canvasFeedback != null) {
-			canvasFeedback.clearHoverImmediate();
+			canvasFeedback.onViewCleared();
 		}
 		setToolTipText(null);
 		// We call this on file loading, so we don't want to mess up the
 		// settings we have just loaded using initView
+	}
+
+	@Override
+	public void add(GeoElement geo) {
+		boolean hadDrawable = getDrawableFor(geo) != null;
+		super.add(geo);
+		if (!hadDrawable && canvasFeedback != null && getDrawableFor(geo) != null) {
+			canvasFeedback.onGeoAdded(geo);
+		}
 	}
 
 	@Override
@@ -1156,8 +1188,9 @@ public class EuclidianViewD extends EuclidianView implements EuclidianViewInterf
 	@Override
 	public void drawStringWithOutline(GGraphics2D g2c, String text, double x, double y, GColor col) {
 
-		// no outline if label color == background color
+		// no outline if label color == background color or during direct motion
 		if (!app.isExporting()
+				&& !isDirectBackgroundMotionActive()
 				&& g2c instanceof GGraphics2DD
 				&& !col.equals(getBackgroundCommon())
 				&& !app.fileVersionBefore(LABEL_OUTLINES_FROM)) {

@@ -20,36 +20,60 @@ import java.awt.DisplayMode;
 import java.awt.GraphicsEnvironment;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.locks.LockSupport;
 
-import javax.swing.Timer;
+import javax.swing.SwingUtilities;
 
 import org.geogebra.common.util.debug.Log;
 
 /**
  * Shared Swing EDT frame clock driving smooth camera motion, hover micro-motion,
- * UI hover/selection transitions, and smooth scrolling in lockstep at monitor refresh rate.
+ * UI hover/selection transitions, creation effects, and smooth scrolling at monitor refresh rate.
  */
 public final class OlyGeoFrameClockD {
 
 	private static final int DEFAULT_DELAY_MS = 8;
+	private static final int DEFAULT_REFRESH_HZ = 120;
 	private static final int MIN_REFRESH_HZ = 60;
 	private static final int MAX_REFRESH_HZ = 144;
 	private static final int MIN_DELAY_MS = 6;
 	private static final int MAX_DELAY_MS = 16;
 	private static final double MIN_DT_SEC = 0.001;
 	private static final double MAX_DT_SEC = 0.05;
+	private static final boolean IS_WINDOWS =
+			System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win");
 
-	private static final OlyGeoFrameClockD INSTANCE = new OlyGeoFrameClockD(detectDelayMs());
+	private static final OlyGeoFrameClockD INSTANCE = createDefaultInstance();
 
+	private final Object lock = new Object();
 	private final List<FrameListener> listeners = new ArrayList<>();
-	private final Timer timer;
+	private final AtomicBoolean frameQueued = new AtomicBoolean(false);
+	private final int delayMs;
+	private final long frameIntervalNanos;
+
 	private long lastTickNanos;
+	private volatile boolean running;
+	private long generation;
+	private Thread pacerThread;
+	private Thread winTimerResThread;
 
 	OlyGeoFrameClockD(int delayMs) {
 		int safeDelay = Math.max(MIN_DELAY_MS, Math.min(MAX_DELAY_MS, delayMs));
-		this.timer = new Timer(safeDelay, e -> tick());
-		this.timer.setCoalesce(true);
-		this.timer.setInitialDelay(0);
+		this.delayMs = safeDelay;
+		this.frameIntervalNanos = safeDelay * 1_000_000L;
+	}
+
+	private OlyGeoFrameClockD(int delayMs, long frameIntervalNanos) {
+		this.delayMs = Math.max(MIN_DELAY_MS, Math.min(MAX_DELAY_MS, delayMs));
+		this.frameIntervalNanos = Math.max(4_000_000L, frameIntervalNanos);
+	}
+
+	private static OlyGeoFrameClockD createDefaultInstance() {
+		int hz = detectRefreshHz();
+		long intervalNanos = Math.round(1_000_000_000.0 / hz);
+		return new OlyGeoFrameClockD(computeDelayMs(hz), intervalNanos);
 	}
 
 	/**
@@ -97,20 +121,20 @@ public final class OlyGeoFrameClockD {
 		return Math.max(MIN_DT_SEC, Math.min(MAX_DT_SEC, seconds));
 	}
 
-	private static int detectDelayMs() {
+	private static int detectRefreshHz() {
 		try {
 			GraphicsEnvironment env = GraphicsEnvironment.getLocalGraphicsEnvironment();
 			if (env.isHeadlessInstance()) {
-				return DEFAULT_DELAY_MS;
+				return DEFAULT_REFRESH_HZ;
 			}
 			int refreshHz = env.getDefaultScreenDevice().getDisplayMode().getRefreshRate();
-			if (refreshHz == DisplayMode.REFRESH_RATE_UNKNOWN) {
-				return DEFAULT_DELAY_MS;
+			if (refreshHz == DisplayMode.REFRESH_RATE_UNKNOWN || refreshHz <= 0) {
+				return DEFAULT_REFRESH_HZ;
 			}
-			return computeDelayMs(refreshHz);
+			return Math.max(MIN_REFRESH_HZ, Math.min(MAX_REFRESH_HZ, refreshHz));
 		} catch (RuntimeException ex) {
-			Log.debug("Using default frame clock delay: " + ex.getMessage());
-			return DEFAULT_DELAY_MS;
+			Log.debug("Using default frame clock refresh rate: " + ex.getMessage());
+			return DEFAULT_REFRESH_HZ;
 		}
 	}
 
@@ -123,12 +147,13 @@ public final class OlyGeoFrameClockD {
 		if (listener == null) {
 			return;
 		}
-		if (!listeners.contains(listener)) {
-			listeners.add(listener);
-		}
-		if (!timer.isRunning()) {
-			lastTickNanos = System.nanoTime();
-			timer.start();
+		synchronized (lock) {
+			if (!listeners.contains(listener)) {
+				listeners.add(listener);
+			}
+			if (!running) {
+				startClockLocked();
+			}
 		}
 	}
 
@@ -141,64 +166,174 @@ public final class OlyGeoFrameClockD {
 		if (listener == null) {
 			return;
 		}
-		listeners.remove(listener);
-		if (listeners.isEmpty() && timer.isRunning()) {
-			timer.stop();
+		synchronized (lock) {
+			listeners.remove(listener);
+			if (listeners.isEmpty() && running) {
+				stopClockLocked();
+			}
 		}
 	}
 
 	/**
-	 * Returns whether the shared frame clock timer is currently running.
+	 * Requests an immediate coalesced EDT frame kick when already running on the EDT.
+	 */
+	public void requestImmediateFrame() {
+		if (running
+				&& SwingUtilities.isEventDispatchThread()
+				&& frameQueued.compareAndSet(false, true)) {
+			SwingUtilities.invokeLater(this::edtTick);
+		}
+	}
+
+	/**
+	 * Returns whether the shared frame clock is currently active.
 	 *
 	 * @return {@code true} if active
 	 */
 	public boolean isRunning() {
-		return timer.isRunning();
+		return running;
 	}
 
 	int getListenerCount() {
-		return listeners.size();
+		synchronized (lock) {
+			return listeners.size();
+		}
 	}
 
 	int getDelayMs() {
-		return timer.getDelay();
+		return delayMs;
 	}
 
 	void stepForTest(long nowNanos) {
-		if (lastTickNanos == 0L) {
-			lastTickNanos = nowNanos - 8_000_000L;
+		double dt;
+		synchronized (lock) {
+			if (lastTickNanos == 0L) {
+				lastTickNanos = nowNanos - 8_000_000L;
+			}
+			dt = clampDtSeconds(nowNanos - lastTickNanos);
+			lastTickNanos = nowNanos;
 		}
-		double dt = clampDtSeconds(nowNanos - lastTickNanos);
-		lastTickNanos = nowNanos;
 		dispatchFrame(nowNanos, dt);
 	}
 
-	private void tick() {
-		long now = System.nanoTime();
-		double dt = clampDtSeconds(now - lastTickNanos);
-		lastTickNanos = now;
-		dispatchFrame(now, dt);
+	private void startClockLocked() {
+		running = true;
+		long gen = ++generation;
+		lastTickNanos = System.nanoTime() - frameIntervalNanos;
+		startWindowsTimerResolutionThreadLocked();
+		Thread worker = new Thread(() -> runPacerLoop(gen), "OlyGeo-FrameClock");
+		worker.setDaemon(true);
+		worker.setPriority(Math.min(Thread.MAX_PRIORITY, Thread.NORM_PRIORITY + 1));
+		pacerThread = worker;
+		worker.start();
+	}
+
+	private void stopClockLocked() {
+		running = false;
+		generation++;
+		if (pacerThread != null) {
+			LockSupport.unpark(pacerThread);
+			pacerThread = null;
+		}
+		if (winTimerResThread != null) {
+			winTimerResThread.interrupt();
+			winTimerResThread = null;
+		}
+	}
+
+	private void startWindowsTimerResolutionThreadLocked() {
+		if (!IS_WINDOWS || winTimerResThread != null) {
+			return;
+		}
+		Thread resThread = new Thread(() -> {
+			try {
+				while (running) {
+					// OpenJDK activates timeBeginPeriod(1) for Windows sleeps not divisible by 10ms.
+					Thread.sleep(Integer.MAX_VALUE);
+				}
+			} catch (InterruptedException ignored) {
+				Thread.currentThread().interrupt();
+			}
+		}, "OlyGeo-WinTimerRes");
+		resThread.setDaemon(true);
+		winTimerResThread = resThread;
+		resThread.start();
+	}
+
+	private void runPacerLoop(long gen) {
+		long nextDeadline = System.nanoTime() + frameIntervalNanos;
+		while (running && generation == gen) {
+			long remaining = nextDeadline - System.nanoTime();
+			if (remaining > 0L) {
+				LockSupport.parkNanos(remaining);
+				continue;
+			}
+			if (!running || generation != gen) {
+				break;
+			}
+			long now = System.nanoTime();
+			nextDeadline += frameIntervalNanos;
+			if (now - nextDeadline > frameIntervalNanos * 2L) {
+				nextDeadline = now + frameIntervalNanos;
+			}
+			if (frameQueued.compareAndSet(false, true)) {
+				SwingUtilities.invokeLater(this::edtTick);
+			}
+		}
+	}
+
+	private void edtTick() {
+		try {
+			long now = System.nanoTime();
+			double dt;
+			synchronized (lock) {
+				if (!running || listeners.isEmpty()) {
+					if (running) {
+						stopClockLocked();
+					}
+					return;
+				}
+				dt = clampDtSeconds(now - lastTickNanos);
+				lastTickNanos = now;
+			}
+			dispatchFrame(now, dt);
+		} finally {
+			frameQueued.set(false);
+		}
 	}
 
 	private void dispatchFrame(long nowNanos, double dtSec) {
-		if (listeners.isEmpty()) {
-			if (timer.isRunning()) {
-				timer.stop();
+		List<FrameListener> snapshot;
+		synchronized (lock) {
+			if (listeners.isEmpty()) {
+				if (running) {
+					stopClockLocked();
+				}
+				return;
 			}
-			return;
+			snapshot = new ArrayList<>(listeners);
 		}
-		List<FrameListener> snapshot = new ArrayList<>(listeners);
+
 		for (FrameListener listener : snapshot) {
-			if (!listeners.contains(listener)) {
+			boolean registered;
+			synchronized (lock) {
+				registered = listeners.contains(listener);
+			}
+			if (!registered) {
 				continue;
 			}
 			boolean keep = listener.onFrame(nowNanos, dtSec);
 			if (!keep) {
-				listeners.remove(listener);
+				synchronized (lock) {
+					listeners.remove(listener);
+				}
 			}
 		}
-		if (listeners.isEmpty() && timer.isRunning()) {
-			timer.stop();
+
+		synchronized (lock) {
+			if (listeners.isEmpty() && running) {
+				stopClockLocked();
+			}
 		}
 	}
 

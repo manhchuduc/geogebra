@@ -245,6 +245,100 @@ public final class OlyGeoGeometrySnapD {
 	}
 
 	/**
+	 * Intersections between infinite line {@code a*x + b*y + c = 0} and general conic
+	 * with GeoGebra flat matrix {@code [A, C, F, B, D, E]} representing
+	 * {@code A*x^2 + 2*B*x*y + C*y^2 + 2*D*x + 2*E*y + F = 0}.
+	 */
+	public static List<Point2D> intersectLineConic(
+			double a, double b, double c, double[] matrix6) {
+		if (matrix6 == null || matrix6.length < 6) {
+			return Collections.emptyList();
+		}
+		double norm = Math.hypot(a, b);
+		if (norm < 1e-12) {
+			return Collections.emptyList();
+		}
+		double a0 = a / norm;
+		double b0 = b / norm;
+		double c0 = c / norm;
+		double x0 = -a0 * c0;
+		double y0 = -b0 * c0;
+		double ux = -b0;
+		double uy = a0;
+
+		double ca = matrix6[0];
+		double cc = matrix6[1];
+		double cf = matrix6[2];
+		double cb = matrix6[3];
+		double cd = matrix6[4];
+		double ce = matrix6[5];
+
+		double q2 = ca * ux * ux + 2.0 * cb * ux * uy + cc * uy * uy;
+		double q1 = 2.0 * (ca * x0 * ux + cb * (x0 * uy + y0 * ux)
+				+ cc * y0 * uy + cd * ux + ce * uy);
+		double q0 = ca * x0 * x0 + 2.0 * cb * x0 * y0 + cc * y0 * y0
+				+ 2.0 * cd * x0 + 2.0 * ce * y0 + cf;
+
+		double coeffScale = Math.max(1.0,
+				Math.abs(ca) + Math.abs(cb) + Math.abs(cc)
+						+ Math.abs(cd) + Math.abs(ce) + Math.abs(cf));
+		if (Math.abs(q2) <= 1e-12 * coeffScale) {
+			if (Math.abs(q1) <= 1e-12 * coeffScale) {
+				return Collections.emptyList();
+			}
+			double t = -q0 / q1;
+			return Collections.singletonList(new Point2D(x0 + ux * t, y0 + uy * t));
+		}
+
+		double disc = q1 * q1 - 4.0 * q2 * q0;
+		double discTol = 1e-9 * Math.max(1.0, q1 * q1 + Math.abs(4.0 * q2 * q0));
+		if (disc < -discTol) {
+			return Collections.emptyList();
+		}
+		if (disc <= discTol) {
+			double t = -q1 / (2.0 * q2);
+			return Collections.singletonList(new Point2D(x0 + ux * t, y0 + uy * t));
+		}
+		double sqrtDisc = Math.sqrt(disc);
+		double t1 = (-q1 - sqrtDisc) / (2.0 * q2);
+		double t2 = (-q1 + sqrtDisc) / (2.0 * q2);
+		List<Point2D> result = new ArrayList<>(2);
+		result.add(new Point2D(x0 + ux * t1, y0 + uy * t1));
+		result.add(new Point2D(x0 + ux * t2, y0 + uy * t2));
+		return result;
+	}
+
+	/**
+	 * Returns points filtered to merge duplicates within Euclidean distance {@code tol}.
+	 */
+	public static List<Point2D> deduplicatePoints(List<Point2D> points, double tol) {
+		if (points == null || points.isEmpty()) {
+			return Collections.emptyList();
+		}
+		double safeTol = Math.max(0.0, tol);
+		double tolSq = safeTol * safeTol;
+		List<Point2D> unique = new ArrayList<>(points.size());
+		for (Point2D candidate : points) {
+			if (candidate == null || !Double.isFinite(candidate.x) || !Double.isFinite(candidate.y)) {
+				continue;
+			}
+			boolean duplicate = false;
+			for (Point2D existing : unique) {
+				double dx = candidate.x - existing.x;
+				double dy = candidate.y - existing.y;
+				if (dx * dx + dy * dy <= tolSq) {
+					duplicate = true;
+					break;
+				}
+			}
+			if (!duplicate) {
+				unique.add(candidate);
+			}
+		}
+		return unique;
+	}
+
+	/**
 	 * Checks whether world coordinates {@code (wx, wy)} lie on finite segment/ray bounds.
 	 */
 	public static boolean isPointOnSegmentOrRay(GeoLine line, double wx, double wy) {

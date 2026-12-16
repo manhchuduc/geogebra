@@ -33,7 +33,11 @@ import org.geogebra.common.euclidian.EuclidianController;
 import org.geogebra.common.euclidian.MoveMode;
 import org.geogebra.common.euclidian.event.AbstractEvent;
 import org.geogebra.common.kernel.Kernel;
+import org.geogebra.common.kernel.geos.GeoCurveCartesian;
 import org.geogebra.common.kernel.geos.GeoElement;
+import org.geogebra.common.kernel.geos.GeoFunction;
+import org.geogebra.common.kernel.geos.GeoPolyLine;
+import org.geogebra.common.kernel.geos.GeoPolygon;
 import org.geogebra.common.kernel.kernelND.GeoConicND;
 import org.geogebra.common.kernel.kernelND.GeoLineND;
 import org.geogebra.common.kernel.kernelND.GeoPointND;
@@ -53,6 +57,10 @@ public class EuclidianControllerD extends EuclidianController
 	private int defaultInitialDelay;
 	private boolean olyGeoPointerDown;
 	private boolean olyGeoDragging;
+	private int olyGeoPressX;
+	private int olyGeoPressY;
+	private int olyGeoDragX;
+	private int olyGeoDragY;
 
 	/***********************************************
 	 * Creates new EuclidianController
@@ -82,6 +90,30 @@ public class EuclidianControllerD extends EuclidianController
 	boolean isOlyGeoViewPanning() {
 		return olyGeoDragging && (moveMode == MoveMode.VIEW
 				|| mode == EuclidianConstants.MODE_TRANSLATE_VIEW);
+	}
+
+	@Override
+	protected void snapMoveView() {
+		if (mouseLoc != null && startLoc != null && getView() != null) {
+			getView().setCoordSystemFromMouseMove(
+					mouseLoc.x - startLoc.x, mouseLoc.y - startLoc.y, MoveMode.VIEW);
+			return;
+		}
+		super.snapMoveView();
+	}
+
+	@Override
+	protected boolean shouldCancelDrag() {
+		int dx = Math.abs(olyGeoDragX - olyGeoPressX);
+		int dy = Math.abs(olyGeoDragY - olyGeoPressY);
+		if (moveMode == MoveMode.VIEW || mode == EuclidianConstants.MODE_TRANSLATE_VIEW) {
+			if (dx > 2 || dy > 2) {
+				return false;
+			}
+		} else if (dx > 5 || dy > 5) {
+			return false;
+		}
+		return super.shouldCancelDrag();
 	}
 
 	private boolean hasPendingNewerMouseEvent(MouseEvent current) {
@@ -115,6 +147,22 @@ public class EuclidianControllerD extends EuclidianController
 		return Collections.unmodifiableList(getSelectedConicNDList());
 	}
 
+	List<GeoPolygon> getOlyGeoSelectedPolygons() {
+		return Collections.unmodifiableList(getSelectedPolygonList());
+	}
+
+	List<GeoPolyLine> getOlyGeoSelectedPolyLines() {
+		return Collections.unmodifiableList(getSelectedPolyLineList());
+	}
+
+	List<GeoFunction> getOlyGeoSelectedFunctions() {
+		return Collections.unmodifiableList(getSelectedFunctionList());
+	}
+
+	List<GeoCurveCartesian> getOlyGeoSelectedCurves() {
+		return Collections.unmodifiableList(getSelectedCurveList());
+	}
+
 	List<GeoElement> getOlyGeoSelectedGeos() {
 		return Collections.unmodifiableList(getSelectedGeoList());
 	}
@@ -128,6 +176,10 @@ public class EuclidianControllerD extends EuclidianController
 	public void mousePressed(MouseEvent e) {
 		olyGeoPointerDown = true;
 		olyGeoDragging = false;
+		olyGeoPressX = e.getX();
+		olyGeoPressY = e.getY();
+		olyGeoDragX = e.getX();
+		olyGeoDragY = e.getY();
 		if (getView() instanceof EuclidianViewD viewD) {
 			viewD.getSmoothCamera().stop();
 		}
@@ -154,6 +206,8 @@ public class EuclidianControllerD extends EuclidianController
 	public void mouseDragged(MouseEvent e) {
 		olyGeoPointerDown = true;
 		olyGeoDragging = true;
+		olyGeoDragX = e.getX();
+		olyGeoDragY = e.getY();
 		if (hasPendingNewerMouseEvent(e)) {
 			return;
 		}
@@ -181,13 +235,9 @@ public class EuclidianControllerD extends EuclidianController
 		event.release();
 		if (getView() instanceof EuclidianViewD viewD) {
 			if (wasPanning) {
-				viewD.invalidateBackground();
-				viewD.repaint();
+				viewD.scheduleBackgroundCacheRebuild();
 			}
-			boolean allowRipple = !e.isPopupTrigger()
-					&& e.getButton() == MouseEvent.BUTTON1
-					&& moveCounter < 3;
-			viewD.getCanvasFeedback().onPointerReleased(e.getX(), e.getY(), allowRipple);
+			viewD.getCanvasFeedback().onPointerReleased(e.getX(), e.getY());
 		}
 	}
 
@@ -318,7 +368,9 @@ public class EuclidianControllerD extends EuclidianController
 				double factor = Math.exp(-rotation * (e.isAltDown() ? 0.24 : 0.16));
 				viewD.getSmoothCamera().addWheelZoom(
 						e.getX(), e.getY(), factor, preciseDevice);
-				app.setUnsaved();
+				if (app.isSaved()) {
+					app.setUnsaved();
+				}
 			}
 			return;
 		}

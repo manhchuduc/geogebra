@@ -60,7 +60,10 @@ if errorlevel 1 (
     --java-options "--add-exports=java.base/java.lang=ALL-UNNAMED" ^
     --java-options "--add-exports=java.desktop/sun.awt=ALL-UNNAMED" ^
     --java-options "--add-exports=java.desktop/sun.java2d=ALL-UNNAMED" ^
-    --java-options "--enable-native-access=ALL-UNNAMED"
+    --java-options "--enable-native-access=ALL-UNNAMED" ^
+    --java-options "-Dsun.java2d.d3d=true" ^
+    --java-options "-XX:+UseG1GC" ^
+    --java-options "-XX:MaxGCPauseMillis=10"
 if errorlevel 1 (
     set "BUILD_RESULT=%ERRORLEVEL%"
     goto finish

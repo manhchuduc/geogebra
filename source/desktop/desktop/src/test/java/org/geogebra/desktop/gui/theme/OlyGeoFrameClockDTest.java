@@ -88,4 +88,28 @@ class OlyGeoFrameClockDTest {
 			clock.unregister(listener);
 		}
 	}
+
+	@Test
+	void repeatedRegisterUnregisterAndOffEdtImmediateRequestStopCleanly() {
+		OlyGeoFrameClockD clock = new OlyGeoFrameClockD(8);
+		OlyGeoFrameClockD.FrameListener listener = (now, dt) -> true;
+		try {
+			clock.requestImmediateFrame();
+			assertFalse(clock.isRunning());
+
+			clock.register(listener);
+			assertTrue(clock.isRunning());
+			clock.requestImmediateFrame();
+			clock.unregister(listener);
+			assertFalse(clock.isRunning());
+
+			clock.register(listener);
+			assertTrue(clock.isRunning());
+			clock.unregister(listener);
+			assertFalse(clock.isRunning());
+			assertEquals(0, clock.getListenerCount());
+		} finally {
+			clock.unregister(listener);
+		}
+	}
 }

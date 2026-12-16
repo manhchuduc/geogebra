@@ -124,4 +124,45 @@ class OlyGeoGeometrySnapDTest {
 				Math.hypot(clipped[2] - clipped[0], clipped[3] - clipped[1]), 1e-4);
 		assertNull(OlyGeoGeometrySnapD.clipLineToRect(0, 1, -20, 0, 0, 10, 10));
 	}
+
+	@Test
+	void intersectLineConicCoversEllipseParabolaTangentAndMiss() {
+		// Ellipse x^2/9 + y^2/4 = 1 => 4x^2 + 9y^2 - 36 = 0 => matrix [4, 9, -36, 0, 0, 0]
+		double[] ellipse = { 4.0, 9.0, -36.0, 0.0, 0.0, 0.0 };
+		List<Point2D> ellHits = OlyGeoGeometrySnapD.intersectLineConic(0.0, 1.0, 0.0, ellipse);
+		assertEquals(2, ellHits.size());
+		assertEquals(3.0, Math.abs(ellHits.get(0).x), EPS);
+		assertEquals(0.0, ellHits.get(0).y, EPS);
+		assertEquals(-ellHits.get(0).x, ellHits.get(1).x, EPS);
+
+		// Parabola x^2 - y = 0 => matrix [1, 0, 0, 0, 0, -0.5]
+		double[] parabola = { 1.0, 0.0, 0.0, 0.0, 0.0, -0.5 };
+		// Vertical line x = 2 (degenerate q2 == 0 linear case) -> (2, 4)
+		List<Point2D> linearHit = OlyGeoGeometrySnapD.intersectLineConic(1.0, 0.0, -2.0, parabola);
+		assertEquals(1, linearHit.size());
+		assertEquals(2.0, linearHit.get(0).x, EPS);
+		assertEquals(4.0, linearHit.get(0).y, EPS);
+
+		// Tangent line y = 0 -> (0, 0)
+		List<Point2D> tangent = OlyGeoGeometrySnapD.intersectLineConic(0.0, 1.0, 0.0, parabola);
+		assertEquals(1, tangent.size());
+		assertEquals(0.0, tangent.get(0).x, EPS);
+		assertEquals(0.0, tangent.get(0).y, EPS);
+
+		// Miss line y = -1
+		assertTrue(OlyGeoGeometrySnapD.intersectLineConic(0.0, 1.0, 1.0, parabola).isEmpty());
+	}
+
+	@Test
+	void deduplicatePointsCollapsesDuplicatesAndPreservesDistinctPoints() {
+		List<Point2D> input = List.of(
+				new Point2D(1.0, 2.0),
+				new Point2D(1.0 + 1e-6, 2.0 - 1e-6),
+				new Point2D(1.05, 2.0),
+				new Point2D(Double.NaN, 0.0));
+		List<Point2D> unique = OlyGeoGeometrySnapD.deduplicatePoints(input, 1e-4);
+		assertEquals(2, unique.size());
+		assertEquals(1.0, unique.get(0).x, EPS);
+		assertEquals(1.05, unique.get(1).x, EPS);
+	}
 }
